@@ -296,6 +296,35 @@ test('interludes: intro and gaps of four seconds', () => {
   )
 })
 
+test('interlude dots are on the side of who sings next, or sang last', () => {
+  const side = (...rows) =>
+    prepare({ rows }, {})
+      .filter((row) => row.gap)
+      .map((row) => row.opposite)
+  const left = { at: 5, end: 6, text: 'a' }
+  const right = { at: 15, end: 16, text: 'b', opposite: true }
+  assert.deepEqual(side(left, right), [false, true])
+  assert.deepEqual(side(right, { at: 16, end: 20, text: '' }), [true, true])
+})
+
+test('a dash stays with the word it cuts off, however the sync splits them', () => {
+  const texts = (...words) => {
+    const row = {
+      at: 1,
+      end: 3,
+      text: words.join(''),
+      words: words.map((text, i) => ({ text, at: 1 + i, end: 2 + i })),
+    }
+    // Drawing the same lyrics again adds nothing.
+    prepare({ rows: [row] }, {})
+    const [{ text, words: out }] = prepare({ rows: [row] }, {}).filter((r) => !r.gap)
+    return [text, ...out.map((word) => word.text)]
+  }
+  assert.deepEqual(texts('think ', 'a—'), ['think a\u2060—', 'think ', 'a\u2060—'])
+  assert.deepEqual(texts('think ', 'a', '— ', 'do'), ['think a\u2060— do', 'think ', 'a', '\u2060— ', 'do'])
+  assert.deepEqual(texts('a ', '— ', 'b'), ['a — b', 'a ', '— ', 'b'])
+})
+
 test('finish early: only the tail of the line speeds up', () => {
   const row = { start: 0, until: 4 }
   const words = [word('a', 0, 1), word('b', 1, 2), word('c', 2, 3), word('d', 3, 4)]

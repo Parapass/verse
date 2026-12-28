@@ -49,7 +49,7 @@ export function createLyricsView({
     row.dots = [0, 1, 2].map(() => h('i'))
     row.lit = []
     row.el = addButton(box, '', () => seek(row))
-    row.el.className = 'gap'
+    row.el.className = row.opposite ? 'gap opposite' : 'gap'
     row.el.setAttribute('aria-label', 'Instrumental')
     row.el.append(h('span', {}, h('span', {}, ...row.dots)))
   }

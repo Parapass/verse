@@ -15,12 +15,11 @@ export function tidyPunctuation(group) {
   if (CJK.test((group.text || '') + words.map((w) => w.text).join(''))) return
   // A word joiner keeps a dash on the line of the word it cuts off ("par—"),
   // since browsers may otherwise wrap just before it.
-  group.text = narrow(group.text || '')
-    .replace(/\s+([?!.,;:…)\]}”’])/g, '$1')
-    .replace(/(\S)([—–])/g, '$1\u2060$2')
+  const join = (text) => text.replace(/([^\s\u2060])(?=[—–])/g, '$1\u2060')
+  group.text = join(narrow(group.text || '').replace(/\s+([?!.,;:…)\]}”’])/g, '$1'))
   if (group.prefix) group.prefix = narrow(group.prefix)
   words.forEach((word, i) => {
-    word.text = narrow(word.text)
+    word.text = join(narrow(word.text))
     if (i > 0 && TRAILING_PUNCTUATION.test(word.text)) {
       words[i - 1].text = words[i - 1].text.replace(/\s+$/, '')
     }
@@ -62,6 +61,10 @@ export function withInterludes(list) {
     if (Number.isFinite(row.until)) sungUntil = Math.max(sungUntil, row.until)
     else if (Number.isFinite(row.start)) sungUntil = Math.max(sungUntil, row.start)
   }
+  // The dots are on the side of whoever sings next, or sang last.
+  out.forEach((row, i) => {
+    if (row.gap) row.opposite = !!(out.slice(i).find((next) => !next.gap) || out[i - 1])?.opposite
+  })
   return out
 }
 
