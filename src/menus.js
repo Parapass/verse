@@ -16,7 +16,9 @@ import { ALBUM_COVER, ALBUM_MENU_BUTTON, CHEVRON, PLAYER_MENU_BUTTON, SHARE_LIST
 // Shift+right-click keeps the browser menu.
 const MENU_BUTTON =
   'button[aria-label="View menu"],button[aria-label="Open context menu"],' +
-  'button[aria-haspopup="menu"],button[data-testid*="context_menu"]'
+  'button[aria-haspopup="menu"],button[data-testid*="context_menu"],' +
+  // In any language.
+  'button:has(> svg[data-testid=MoreHorizontalIcon])'
 
 /** The track's menu button for a right-click on `target`: a tracklist
  *  row's three-dot button, or for the player bar's title and artists the
@@ -212,8 +214,22 @@ export function rowSongId(row) {
   return ''
 }
 
-// Track details and Share's flyout in every tracklist track menu,
-// however it is opened.
+/** The track id of a menu button outside tracklists, such as on the Top
+ *  Result of a search, from the song Deezer gave its menu. Empty for albums,
+ *  artists and others. */
+function cardSongId(button) {
+  let fiber = button[Object.keys(button).find((key) => key.startsWith('__reactFiber'))]
+  for (let i = 0; fiber && i < 25; i++, fiber = fiber.return) {
+    const props = fiber.memoizedProps
+    if (!props?.popperId || !props.data?.data) continue
+    const id = String(props.data.data.SNG_ID ?? '')
+    return /^-?\d{1,20}$/.test(id) ? id : ''
+  }
+  return ''
+}
+
+// Track details and Share's flyout in every track menu of a
+// tracklist or card, however it is opened.
 document.addEventListener(
   'click',
   (event) => {
@@ -222,7 +238,7 @@ document.addEventListener(
     const button = event.target.closest(MENU_BUTTON)
     if (!button || button.getAttribute('aria-expanded') === 'true') return
     const row = button.closest('[role=row]')
-    const id = row && rowSongId(row)
+    const id = row ? rowSongId(row) : cardSongId(button)
     if (id) requestAnimationFrame(() => decorateMenu(button, trackItems(button, id), id))
   },
   true,
