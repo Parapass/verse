@@ -1,0 +1,268 @@
+/* The panel: the Now Playing sidebar (.side) and the lyrics page (.lyrics).
+   They have their own look, from before the rest of Verse took Deezer's design
+   language (verse.css), and share it, so that going from one to the other
+   changes no font. Always dark. Loaded after verse.css. */
+
+:is(.side, .lyrics) {
+  --text: #fff;
+  --unsung: #ffffff77;
+  background: #000;
+  color: #fff;
+  font:
+    15px/1.4 Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.015em;
+}
+:is(.side, .lyrics) b,
+:is(.side, .lyrics) strong {
+  font-weight: 700;
+}
+:is(.side, .lyrics) :focus-visible {
+  outline: 1px solid #fff9;
+  outline-offset: 2px;
+}
+
+/* Header */
+:is(.side, .lyrics) header {
+  gap: 4px;
+  padding: 12px 18px;
+}
+:is(.side, .lyrics) header b {
+  font-family: 'Deezer Headline VF', Inter, system-ui, sans-serif;
+  font-stretch: 60%;
+  font-weight: 640;
+  font-size: 22px;
+  line-height: 1.1;
+  letter-spacing: normal;
+}
+:is(.side, .lyrics) #from {
+  border-radius: 0;
+  text-decoration-thickness: 2px;
+}
+:is(.side, .lyrics) header button:has(> svg:only-child) {
+  width: auto;
+  height: auto;
+  padding: 8px;
+  border-radius: 9px;
+  transition: none;
+}
+:is(.side, .lyrics) header button:has(> svg:only-child):is(:hover, :active) {
+  background: #ffffff16;
+}
+:is(.side, .lyrics) header svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:is(.side, .lyrics) #expand path {
+  d: path('M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6');
+}
+
+/* Cover and title */
+.side main {
+  padding: 0 18px 18px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.side img {
+  max-height: 45vh;
+  border-radius: 5px;
+  background: none;
+  object-fit: contain;
+}
+.side h2 {
+  margin: 18px 0 3px;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: inherit;
+}
+.side article p {
+  color: inherit;
+  font-size: 14px;
+  opacity: 0.72;
+}
+
+.lyrics img {
+  border-radius: 3%;
+  background: #29292c;
+  box-shadow: 0 15px 45px #0004;
+}
+.lyrics h2 {
+  margin: 18px 0 3px;
+  font-size: clamp(21px, 2vw, 32px);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.lyrics article p {
+  color: inherit;
+  font-size: 1.12em;
+  opacity: 0.72;
+}
+
+/* Lyrics */
+.side #card {
+  display: flex;
+  flex-direction: column;
+  height: clamp(185px, 28vh, 320px);
+  margin-top: 24px;
+  padding: 14px 15px;
+  border-radius: 9px;
+  background: #ffffff10;
+}
+.side #heading {
+  gap: 10px;
+  padding-bottom: 6px;
+}
+.side #preview {
+  padding: 0;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: normal;
+  transition: none;
+}
+.side #preview:hover {
+  background: #ffffff16;
+  text-decoration: none;
+}
+#source,
+#fullSource {
+  color: #ffffffba;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.35;
+}
+.side #lines {
+  font-size: clamp(18px, calc(var(--size) * 0.54), 30px);
+  mask-image: linear-gradient(transparent, #000 12% 78%, transparent);
+}
+:is(.side, .lyrics) #lines button {
+  border-radius: 9px;
+}
+.side #lines button {
+  padding: 0.25em 0;
+  filter: none;
+}
+:is(.side, .lyrics) #lines button:hover {
+  background: #ffffff16;
+}
+:is(.side, .lyrics) #lines button:focus-visible {
+  outline-offset: -2px;
+}
+.side #lines.plain {
+  padding: 16px 0;
+}
+.side #lines .bg {
+  font-size: 0.7em;
+}
+:is(.side, .lyrics) #lines .live .bg .w {
+  --unsung: #ffffff66;
+}
+:is(.side, .lyrics) #resume {
+  min-height: 0;
+  padding: 8px;
+  border-radius: 9px;
+  background: #242429;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  letter-spacing: normal;
+  box-shadow: 0 3px 20px #0004;
+}
+:is(.side, .lyrics) #resume:hover {
+  background: #ffffff16;
+}
+
+/* Messages instead of lyrics */
+:is(.side, .lyrics) #lines.notice {
+  gap: 0.6em;
+  mask-image: none;
+  font-size: min(calc(var(--size) * 0.75), 3.2vw);
+  line-height: 1.2;
+}
+.side #lines.notice {
+  padding: 0 6%;
+  font-size: clamp(20px, calc(var(--size) * 0.5), 26px);
+}
+:is(.side, .lyrics) #lines.notice p {
+  font-family: 'Deezer Headline VF', Inter, system-ui, sans-serif;
+  font-stretch: 60%;
+  font-weight: 640;
+  font-size: 1.3em;
+  line-height: 1.05;
+  letter-spacing: normal;
+  opacity: 0.9;
+}
+:is(.side, .lyrics) #lines.notice button {
+  min-height: auto;
+  padding: 10px 22px;
+  border-radius: 999px;
+  background: #fff2;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+}
+:is(.side, .lyrics) #lines.notice button:hover {
+  background: #fff3;
+}
+
+/* Songwriters after the last line */
+:is(.side, .lyrics) #lines .writers {
+  color: #ffffff80;
+  font: inherit;
+  font-size: max(13px, 0.36em);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* Credits */
+.side #credits {
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: 10px;
+  background: #ffffff10;
+  font-size: 14px;
+}
+.side #credits b {
+  font: inherit;
+  font-weight: 700;
+}
+.side #credits div {
+  margin-top: 14px;
+}
+.side #credits strong {
+  font: inherit;
+  font-weight: 550;
+}
+.side #credits small {
+  margin-top: 2px;
+  color: #ffffffa6;
+  font: inherit;
+  font-size: 12px;
+}
+
+/* Edge and scrollbars */
+#grip::before {
+  width: 2px;
+  background: #ffffff12;
+}
+#grip:is(:hover, :focus-visible, .dragging)::before {
+  background: #ffffffad;
+}
+#grip:focus-visible {
+  outline: none;
+}
+.side main,
+#pageRail {
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff14 transparent;
+}
+:is(.side main, #pageRail):hover {
+  scrollbar-color: #ffffff38 transparent;
+}

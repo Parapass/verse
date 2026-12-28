@@ -1,0 +1,65 @@
+{
+  "name": "verse-deezer-cli",
+  "version": "0.6.0",
+  "private": true,
+  "description": "Install Verse into an existing Deezer Desktop installation",
+  "bin": {
+    "verse": "cli.cjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/*.mjs",
+    "lint": "eslint .",
+    "format": "prettier --write '*.{cjs,mjs}' src shared checks test '!src/library.json'",
+    "prepack": "node build.mjs",
+    "pretest": "node build.mjs",
+    "providers:sync": "node providers.cjs",
+    "configure": "node configure.cjs"
+  },
+  "files": [
+    "cli.cjs",
+    "boot.cjs",
+    "mods.cjs",
+    "charts.cjs",
+    "streams.cjs",
+    "appicon.cjs",
+    "icon.cjs",
+    "spicy.cjs",
+    "wallet.py",
+    "window.cjs",
+    "paths.cjs",
+    "renderer.cjs",
+    "configure.cjs",
+    "providers.cjs",
+    "providers.json",
+    "src/library.json",
+    "src/panel.css",
+    "src/verse.css",
+    "dist",
+    "vendor",
+    "docs",
+    "examples",
+    "SECURITY.md",
+    "LICENSE",
+    "THIRD-PARTY.md"
+  ],
+  "dependencies": {
+    "@electron/asar": "3.4.1"
+  },
+  "devDependencies": {
+    "@breezystack/lamejs": "1.2.7",
+    "esbuild": "0.28.2",
+    "eslint": "10.17.0",
+    "globals": "17.15.1",
+    "prettier": "3.10.3"
+  },
+  "license": "MIT",
+  "author": "Parapass",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Parapass/verse.git"
+  }
+}

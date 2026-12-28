@@ -1,0 +1,5 @@
+# Must stay valid JSON inside, for Android's build.py.
+shared/colors.js
+src/library.json
+vendor/
+dist/

@@ -1,0 +1,1155 @@
+/* Verse styles. Loaded into Verse's shadow root by verse.js.
+
+   Verse uses Deezer's own design language, Tempo: docs/DESIGN.md. Colors,
+   radii and text styles are only named here, and used below by name
+   (test/design.test.mjs checks that). */
+
+/* -------------------------------------------------------------- tokens */
+
+:host {
+  all: initial;
+
+  /* Deezer's variables for the theme in use, light or dark. The values after
+     them are its dark theme, should Deezer rename one. */
+  --page: var(--tempo-colors-background-neutral-primary-default, #000);
+  --surface: var(--tempo-colors-background-neutral-secondary-default, #141216);
+  --surface-hover: var(--tempo-colors-background-neutral-secondary-hovered, #242326);
+  --control: var(--tempo-colors-background-neutral-tertiary-default, #242326);
+  --control-hover: var(--tempo-colors-background-neutral-tertiary-hovered, #2e2c30);
+  --control-press: var(--tempo-colors-background-neutral-tertiary-pressed, #38373b);
+  --inverse: var(--tempo-colors-background-neutral-inverse-default, #fff);
+  --inverse-hover: var(--tempo-colors-background-neutral-inverse-hovered, #f5f2f8);
+  --on-inverse: var(--tempo-colors-text-neutral-inverse-default, #000);
+  --text: var(--tempo-colors-text-neutral-primary-default, #fff);
+  --text-soft: var(--tempo-colors-text-neutral-secondary-default, #a19fa4);
+  --text-off: var(--tempo-colors-text-neutral-primary-disabled, #706e73);
+  --border: var(--tempo-colors-border-neutral-primary-default, #4e4c51);
+  --border-hover: var(--tempo-colors-border-neutral-primary-hovered, #59575c);
+  --focus: var(--tempo-colors-border-neutral-primary-focused, #ad47ff);
+  --divider: var(--tempo-colors-divider-neutral-primary-default, #38373b);
+  --accent: var(--tempo-colors-background-accent-primary-default, #ad47ff);
+  --accent-hover: var(--tempo-colors-background-accent-primary-hovered, #bb73ff);
+  --accent-press: var(--tempo-colors-background-accent-primary-pressed, #ca97ff);
+  --accent-off: var(--tempo-colors-background-accent-primary-disabled, #2e2c30);
+  --on-accent: var(--tempo-colors-text-accent-onAccent-default, #fff);
+  --on-accent-off: var(--tempo-colors-text-accent-onAccent-disabled, #aeabb1);
+  --error: var(--tempo-colors-border-feedback-error-default, #f44336);
+  --thumb: #fff;
+  --backdrop: #0000007a;
+  --shadow: var(--tempo-shadows-dark-lg, 0 10px 40px #0006);
+  --unsung: color-mix(in srgb, var(--text) 45%, transparent);
+
+  /* How much larger dialogs are in a large window: 1 up to about 1720 by 960.
+     tan(atan2()) divides two lengths. Sizes in vw and vh are divided by it. */
+  --zoom: clamp(1, min(tan(atan2(100vw, 1720px)), tan(atan2(100vh, 960px))), 2);
+
+  --radius-2xs: 4px;
+  --radius-xs: 8px;
+  --radius-s: 12px;
+  --radius-m: 16px;
+  --radius-l: 24px;
+  --radius-full: 256px;
+
+  /* Inter is loaded by deezer.com. Its headline face is for page titles much
+     larger than any in Verse, and is hard to read below that. */
+  --body: Inter, Arial, sans-serif;
+  --title-nav: 700 22px/1.25 var(--body);
+  --title-section: 700 16px/1.4 var(--body);
+  --body-regular: 450 15px/1.5 var(--body);
+  --body-strong: 550 15px/1.5 var(--body);
+  --small-regular: 450 13px/1.4286 var(--body);
+  --small-strong: 550 13px/1.4286 var(--body);
+  --caption: 450 12px/16px var(--body);
+
+  color: var(--text);
+  font: var(--body-regular);
+}
+/* ---------------------------------------------------------------- base */
+
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+h2,
+h3,
+p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+b,
+strong {
+  font-weight: 550;
+}
+img {
+  width: 100%;
+  display: block;
+  aspect-ratio: 1;
+  border-radius: var(--radius-m);
+  background: var(--control);
+  object-fit: cover;
+}
+img:not([src]) {
+  visibility: hidden;
+}
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+}
+/* Titles */
+#prefs header b,
+#fields h3,
+#trackInfo header b,
+#uploadNamesTitle {
+  font: var(--title-section);
+  letter-spacing: -0.01em;
+}
+
+/* ---------------------------------------------------------- components */
+
+/* Buttons. Without more they are only a place to press, as icons are. */
+button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s;
+}
+button:disabled {
+  color: var(--text-off);
+  cursor: not-allowed;
+}
+/* Icon button */
+button:has(> svg:only-child) {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-full);
+}
+button:has(> svg:only-child):hover {
+  background: var(--control-hover);
+}
+button:has(> svg:only-child):active {
+  background: var(--control-press);
+}
+/* Small button with an outline */
+.button,
+#fields button,
+#trackInfo form button,
+#uploadNames footer button {
+  min-height: 32px;
+  padding: 4px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  font: var(--small-strong);
+  white-space: nowrap;
+}
+:is(.button, #fields button, #trackInfo form button, #uploadNames footer button):hover {
+  border-color: var(--border-hover);
+  background: var(--control-hover);
+}
+:is(.button, #fields button, #trackInfo form button, #uploadNames footer button):active {
+  background: var(--control-press);
+}
+/* The one main action of a dialog */
+button.primary,
+#uploadNames footer button.primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+button.primary:hover,
+#uploadNames footer button.primary:hover {
+  border-color: transparent;
+  background: var(--accent-hover);
+}
+button.primary:active,
+#uploadNames footer button.primary:active {
+  background: var(--accent-press);
+}
+button.primary:disabled {
+  background: var(--accent-off);
+  color: var(--on-accent-off);
+}
+button.large {
+  min-height: 48px;
+  padding: 12px 24px;
+  border-radius: var(--radius-m);
+  font: var(--body-strong);
+}
+/* Text field and select */
+input:not([type='checkbox'], [type='range'], [type='radio']),
+select {
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-s);
+  outline: 0;
+  background: var(--control);
+  transition:
+    background-color 0.2s,
+    border-color 0.2s;
+}
+:is(input:not([type='checkbox'], [type='range'], [type='radio']), select):hover {
+  background: var(--control-hover);
+}
+:is(input:not([type='checkbox'], [type='range'], [type='radio']), select):focus-visible {
+  border-color: var(--focus);
+}
+input::placeholder {
+  color: var(--text-off);
+}
+select {
+  cursor: pointer;
+}
+option {
+  background: var(--surface);
+  color: var(--text);
+}
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+  select {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  select::picker-icon {
+    content: '';
+    width: 7px;
+    height: 7px;
+    margin: -4px 4px 0;
+    border: solid;
+    border-width: 0 1.33px 1.33px 0;
+    rotate: 45deg;
+  }
+  ::picker(select) {
+    margin-block: 4px;
+    padding: 8px 0;
+    border: 0;
+    border-radius: var(--radius-m);
+    background: var(--control);
+    color: var(--text);
+    box-shadow: var(--shadow);
+  }
+  option {
+    min-height: 40px;
+    padding: 0 16px;
+    background: none;
+    font: var(--small-regular);
+  }
+  option:is(:hover, :focus-visible) {
+    outline: 0;
+    background: var(--control-press);
+  }
+  option:checked {
+    font: var(--small-strong);
+  }
+  option::checkmark {
+    display: none;
+  }
+}
+
+/* Switch */
+input[type='checkbox'] {
+  appearance: none;
+  flex: none;
+  width: 38px;
+  height: 24px;
+  margin: 0;
+  padding: 4px;
+  border-radius: var(--radius-full);
+  background: var(--control-press);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+input[type='checkbox']::before {
+  content: '';
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-full);
+  background: var(--thumb);
+  transition: transform 0.2s;
+}
+input[type='checkbox']:checked {
+  background: var(--accent);
+}
+input[type='checkbox']:checked::before {
+  background: var(--on-accent);
+  transform: translateX(14px);
+}
+input[type='checkbox']:focus-visible {
+  outline-offset: 2px;
+}
+
+/* Slider: as in Deezer's player. --at is set by settings.js. */
+input[type='range'] {
+  appearance: none;
+  width: 200px;
+  height: 24px;
+  margin: 0;
+  border-radius: var(--radius-2xs);
+  background: linear-gradient(90deg, var(--accent) var(--at, 0%), var(--control-press) 0) center / 100% 4px no-repeat;
+  cursor: pointer;
+}
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+}
+input[type='range']:hover::-webkit-slider-thumb {
+  background: var(--accent-hover);
+}
+
+/* Dialog */
+dialog,
+#upload {
+  zoom: var(--zoom);
+}
+dialog {
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+dialog::backdrop {
+  background: var(--backdrop);
+}
+dialog header {
+  height: 48px;
+  padding: 0 0 0 8px;
+}
+header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+}
+header b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hint {
+  color: var(--text-soft);
+  font: var(--small-regular);
+}
+.hint:empty {
+  display: none;
+}
+
+/* Scrollbars: a thumb alone, without the arrows Linux and Windows add. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: var(--radius-full);
+  background: var(--border) content-box;
+}
+::-webkit-scrollbar-button {
+  display: none;
+}
+
+/* --------------------------------------------------------------- panel */
+
+section {
+  position: fixed;
+  z-index: 250;
+  inset: 0 0 var(--bottom) 0;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--page);
+}
+section header {
+  padding: 16px 12px 12px 20px;
+}
+/* The expanded view already shows the album art and title; keep the slot
+   as a spacer so the buttons stay on the right. */
+.lyrics header b {
+  visibility: hidden;
+}
+/* Playing-from link: looks like the title, underlines on hover. */
+#from {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  text-underline-offset: 3px;
+}
+#from:hover {
+  text-decoration: underline;
+}
+#from:focus-visible {
+  outline-offset: -2px;
+}
+main {
+  flex: 1;
+  min-height: 0;
+}
+#card {
+  height: 100%;
+  min-height: 0;
+  position: relative;
+}
+#resume {
+  position: absolute;
+  bottom: 8%;
+  right: 12px;
+}
+
+/* Full-screen lyrics view */
+.lyrics main {
+  display: grid;
+  grid-template-columns: 42% 52%;
+  justify-content: space-between;
+  padding: 0 7%;
+  align-items: center;
+}
+.lyrics article {
+  width: min(100%, 51vh);
+  justify-self: center;
+  transform: translateY(-3vh);
+}
+.lyrics[data-place='Right'] main {
+  grid-template-columns: 52% 42%;
+}
+.lyrics[data-place='Right'] article {
+  order: 1;
+}
+.lyrics #preview,
+section:not([data-bg='Artwork']) #wash,
+section:not([data-bg='Kawarp']) #warp,
+.side[data-cover='false'] img {
+  display: none;
+}
+.lyrics[data-artwork='false'] article {
+  display: none;
+}
+.lyrics[data-artwork='false'] main {
+  grid-template-columns: 100%;
+  padding-inline: clamp(6%, calc(50% - 460px), 28%);
+}
+.lyrics :is(#heading, #credits),
+.side :is(#fullSource, #import, #settings, #close),
+#credits:empty {
+  display: none;
+}
+
+/* Backgrounds */
+#wash {
+  position: absolute;
+  inset: -25%;
+  background-size: cover;
+  background-position: center;
+  filter: blur(var(--washBlur, 75px)) saturate(1.65) brightness(var(--light));
+  z-index: -1;
+}
+[data-motion='true'] #wash {
+  animation: drift 25s ease-in-out infinite alternate;
+}
+@keyframes drift {
+  to {
+    transform: scale(1.25) rotate(18deg) translateX(4%);
+  }
+}
+/* Kawarp canvas (sized and drawn by verse.js) */
+#warp {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  filter: brightness(var(--light));
+}
+
+/* Sidebar: where it is. What it looks like is in panel.css. */
+.side {
+  top: var(--top, 0);
+  left: auto;
+  width: min(var(--width), 100vw);
+}
+#heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+#source,
+#fullSource {
+  user-select: none;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+#fullSource {
+  max-width: 45%;
+  margin-right: 8px;
+}
+:is(#source, #fullSource) a {
+  color: inherit;
+  text-underline-offset: 2px;
+}
+#credits strong,
+#credits small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+/* Resize handle */
+#grip {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 10px;
+  z-index: 3;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+  outline: none;
+}
+#grip::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  transition: background-color 0.12s;
+}
+.lyrics #grip {
+  display: none;
+}
+.side:has(#grip.dragging) {
+  user-select: none;
+}
+
+/* Scrollbar mirror for the Deezer page beside the sidebar */
+#pageRail {
+  position: fixed;
+  top: var(--top, 0);
+  bottom: var(--bottom);
+  right: var(--width);
+  width: 10px;
+  z-index: 201;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+/* ------------------------------------------------------------- lyrics */
+
+#lines {
+  overflow: auto;
+  scrollbar-width: none;
+  position: relative;
+  height: 100%;
+  overscroll-behavior: contain;
+  mask-image: linear-gradient(transparent, black 16% 82%, transparent);
+  font-family: var(--lyricFont);
+  font-stretch: var(--lyricStretch);
+  font-size: min(var(--size), 4vw);
+  font-weight: 750;
+  line-height: 1.21;
+  letter-spacing: var(--lyricSpacing);
+  text-align: var(--align);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#lines:not(.plain):before,
+#lines:not(.plain):after {
+  content: '';
+  display: block;
+  height: 44%;
+}
+#lines:not(.plain):after {
+  height: 62%;
+}
+#lines.plain {
+  padding: 12vh 0;
+  line-height: 1.5;
+}
+#lines button {
+  display: block;
+  text-align: inherit;
+  letter-spacing: inherit;
+  width: 100%;
+  padding: 0.38em 0.15em;
+  opacity: 0.36;
+  filter: blur(var(--blur));
+  transition:
+    opacity 0.35s,
+    filter 0.35s,
+    transform 0.45s;
+  transform: scale(0.96);
+  transform-origin: var(--align) center;
+}
+#lines button.near {
+  opacity: 0.53;
+  filter: none;
+}
+#lines button:is(.live, :hover) {
+  opacity: 1;
+  filter: none;
+  transform: none;
+}
+#lines button.opposite {
+  text-align: right;
+  transform-origin: right center;
+}
+#lines button:focus:not(:focus-visible) {
+  outline: none;
+}
+#lines button:focus-visible {
+  outline-offset: -2px;
+}
+/* The credit after the songwriters, and links in settings */
+.writers a,
+.hint a {
+  color: inherit;
+  text-underline-offset: 2px;
+}
+
+/* Translation under its line */
+#lines small {
+  display: block;
+  font-size: 0.6em;
+  opacity: 0.78;
+  margin-top: 0.3em;
+}
+[data-translations='false'] #lines small {
+  display: none;
+}
+/* A layer of its own: words lighting up don't redraw the other lines. */
+#lines button.live {
+  will-change: transform;
+}
+/* Word fill: --fill is the sung fraction, set per frame by verse.js. Only a word
+   being sung is drawn with it, as text filled with a gradient is slow to draw. */
+#lines .live .w {
+  position: relative;
+  color: var(--unsung);
+}
+#lines .live .w.sung {
+  color: var(--text);
+}
+#lines .live .w.now {
+  background-image: linear-gradient(90deg, var(--text) calc(var(--fill) - 3px), var(--unsung) calc(var(--fill) + 3px));
+  background-clip: text;
+  color: transparent;
+}
+#lines .live .w.held::after {
+  content: attr(data-ink);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  white-space: pre;
+  color: transparent;
+  background: linear-gradient(90deg, var(--text) calc(var(--fill) - 0.1em), transparent var(--fill));
+  background-clip: text;
+  filter: blur(0.105em);
+  opacity: var(--bloom);
+  mix-blend-mode: screen;
+}
+
+/* Background vocals under their line */
+#lines .bg {
+  display: block;
+  font-size: 0.62em;
+  font-weight: 650;
+  line-height: 1.25;
+  margin-top: 0.22em;
+  opacity: 0.62;
+  transition: opacity 0.35s;
+}
+#lines .live .bg {
+  opacity: 0.9;
+}
+#lines .live .bg .w.now {
+  background-image: linear-gradient(90deg, var(--text) calc(var(--fill) - 2px), var(--unsung) calc(var(--fill) + 2px));
+}
+#lines .bg .w.held::after {
+  filter: blur(0.08em);
+}
+/* Interlude: three dots for instrumental breaks, collapsed until live. */
+#lines button.gap {
+  display: grid;
+  justify-content: stretch;
+  justify-items: stretch;
+  grid-template-rows: 0fr;
+  padding-block: 0;
+  opacity: 0;
+  filter: none;
+  transform: none;
+  transition:
+    grid-template-rows 0.4s,
+    padding 0.4s,
+    opacity 0.3s;
+}
+#lines button.gap.live {
+  grid-template-rows: 1fr;
+  padding-block: 0.3em;
+  opacity: 1;
+}
+#lines .gap > span {
+  overflow: hidden;
+  min-height: 0;
+}
+#lines .gap > span > span {
+  display: inline-flex;
+  gap: 0.22em;
+  padding: 0.15em 0.1em;
+  transform: scale(var(--out, 1));
+  transform-origin: var(--align) center;
+}
+#lines .gap.opposite > span > span {
+  transform-origin: right center;
+}
+#lines .gap.live > span > span {
+  animation: verse-breathe 2.6s ease-in-out infinite;
+}
+#lines .gap i {
+  width: 0.36em;
+  height: 0.36em;
+  border-radius: var(--radius-full);
+  background: var(--text);
+  opacity: calc(0.3 + 0.7 * var(--lit, 0));
+}
+@keyframes verse-breathe {
+  50% {
+    scale: 1.12;
+  }
+}
+
+/* Songwriters after the last line */
+#lines .writers {
+  margin: 0.9em 0 0;
+  padding: 0 4px;
+  letter-spacing: normal;
+}
+
+/* Messages (loading, errors) instead of lyrics: big and centred in the
+   lyrics area, in both views. Must follow the rules above. */
+#lines.notice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 0 8%;
+  mask-image: none;
+  text-align: center;
+}
+#lines.notice p {
+  text-wrap: balance;
+}
+#lines.notice button {
+  width: auto;
+  opacity: 1;
+  filter: none;
+  transform: none;
+  letter-spacing: normal;
+}
+
+/* Spicy Lyrics' check, over the lyrics. The SDK puts its box, always 300 by 65
+   pixels, over the empty space. */
+#verify {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  background: var(--surface);
+  border-radius: var(--radius-s);
+  text-align: center;
+}
+#verify[hidden] {
+  display: none;
+}
+#verify p {
+  margin: 0;
+  font: var(--small-regular);
+}
+#verify div {
+  width: calc(300px / var(--zoom));
+  height: calc(65px / var(--zoom));
+}
+
+/* ------------------------------------------------------------ settings */
+
+#prefs[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(780px, calc(94vw / var(--zoom)));
+  height: min(680px, calc(86vh / var(--zoom)));
+  overflow: hidden;
+}
+#prefs header {
+  height: 64px;
+  padding: 8px 16px 0 24px;
+}
+#prefs header b {
+  font: var(--title-nav);
+}
+/* Tabs */
+#prefs nav {
+  flex: none;
+  padding: 8px 24px 0;
+  border-bottom: 1px solid var(--divider);
+}
+#prefs nav div {
+  display: flex;
+  gap: 32px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#prefs nav button {
+  flex: none;
+  padding: 4px 0 12px;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  color: var(--text-soft);
+  font: var(--body-strong);
+}
+#prefs nav button:hover {
+  color: var(--text);
+}
+#prefs nav button.chosen {
+  border-color: var(--accent);
+  color: var(--text);
+}
+#prefs nav button:focus-visible {
+  outline-offset: -2px;
+}
+#fields {
+  flex: 1;
+  min-height: 0;
+  padding: 8px 24px 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#fields h3 {
+  margin: 32px 0 8px;
+}
+#fields h3:first-child {
+  margin-top: 16px;
+}
+#fields .hint {
+  margin: 8px 0;
+}
+/* Rows: what it is on the left, the control on the right */
+#fields label,
+#fields .offset {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 4px 0;
+}
+#fields label > :first-child,
+#fields .offset > span:first-child {
+  margin-left: auto;
+}
+#fields .offset > span:first-child {
+  margin: 0 auto 0 0;
+}
+#fields label > :is(input, select, output) {
+  flex-shrink: 0;
+}
+#fields output {
+  color: var(--text-soft);
+  font: var(--small-regular);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#fields > button {
+  display: inline-flex;
+  margin: 8px 8px 0 0;
+}
+#fields > input[type='password'] {
+  width: 100%;
+}
+/* Song offset: −100 −10 [value] +10 +100 */
+#fields .offset {
+  gap: 8px;
+}
+#fields .offset button {
+  min-width: 48px;
+  padding: 4px 8px;
+  font-variant-numeric: tabular-nums;
+  touch-action: none;
+  user-select: none;
+}
+#fields .offset .value {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#fields .offset input {
+  width: 80px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+#fields .offset input::-webkit-inner-spin-button {
+  appearance: none;
+  margin: 0;
+}
+#fields .offset small {
+  color: var(--text-soft);
+  font: var(--small-regular);
+}
+/* Module rows: name and description, switch on the right */
+#fields label.module {
+  justify-content: space-between;
+  gap: 24px;
+  padding: 8px 0;
+  cursor: pointer;
+}
+#fields .module > span {
+  margin: 0;
+}
+#fields .module small {
+  display: block;
+  color: var(--text-soft);
+  font: var(--small-regular);
+}
+/* App color and app icon */
+#fields .swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  align-items: start;
+  gap: 16px 8px;
+  padding: 8px 0;
+}
+#fields .swatches label {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  min-height: 0;
+  padding: 0;
+  cursor: pointer;
+}
+#fields .swatches label > :first-child {
+  margin: 0;
+}
+#fields .swatches input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+#fields .swatches span {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-s);
+  background: var(--control);
+  color: var(--text);
+  font: var(--body-strong);
+}
+#fields .swatches span svg {
+  width: 32px;
+  height: 32px;
+}
+#fields .swatches span.color {
+  border-radius: var(--radius-full);
+}
+#fields .swatches label:hover span {
+  background: var(--control-hover);
+}
+#fields .swatches input:is(:checked, :focus-visible) + span {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+#fields .swatches input:focus-visible + span {
+  outline-color: var(--focus);
+}
+#fields .swatches small {
+  text-align: center;
+  color: var(--text-soft);
+  font: var(--caption);
+}
+#fields .swatches input:checked ~ small {
+  color: var(--text);
+}
+@media (max-width: 680px) {
+  #fields label:not(.module) {
+    flex-wrap: wrap;
+  }
+}
+
+/* ------------------------------------------------------- other dialogs */
+
+#trackInfo,
+#uploadNames {
+  padding: 4px 16px 16px;
+}
+
+/* Track details */
+#trackInfo {
+  width: min(480px, calc(94vw / var(--zoom)));
+  max-height: calc(90vh / var(--zoom));
+  overflow: auto;
+}
+#trackInfo > :not(header) {
+  margin-inline: 8px;
+}
+#trackInfo .intro {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-block: 8px 16px;
+  overflow-wrap: anywhere;
+}
+#trackInfo .intro img {
+  width: 64px;
+  border-radius: var(--radius-xs);
+}
+#trackInfo p {
+  color: var(--text-soft);
+  font: var(--body-regular);
+}
+.provider > div,
+.catalog > div,
+.provider form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 36px;
+}
+#trackInfo span,
+#trackInfo small {
+  flex-shrink: 0;
+  color: var(--text-soft);
+  font: var(--body-regular);
+}
+/* Values, which are copied by pressing them */
+#trackInfo div > button:not(:has(svg)) {
+  padding: 4px 0;
+  border-radius: var(--radius-2xs);
+  font: var(--body-strong);
+  text-align: right;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+#trackInfo div > button:not(:has(svg)):hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#trackInfo .provider > div > button:first-of-type {
+  margin-left: auto;
+}
+#trackInfo .provider form {
+  gap: 8px;
+  padding: 8px 0;
+}
+#trackInfo form input {
+  flex: 1;
+}
+#trackInfo form button {
+  flex: none;
+}
+#trackInfo small {
+  display: block;
+  margin-top: 16px;
+}
+
+/* M4A uploads */
+#upload {
+  position: fixed;
+  z-index: 250;
+  left: 50%;
+  bottom: 104px;
+  max-width: min(520px, calc(90vw / var(--zoom)));
+  padding: 12px 16px;
+  transform: translateX(-50%);
+  border-radius: var(--radius-m);
+  background: var(--control);
+  box-shadow: var(--shadow);
+  font: var(--small-strong);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+#uploadNames {
+  width: min(460px, calc(92vw / var(--zoom)));
+}
+#uploadNames form {
+  padding: 12px 8px 0;
+}
+#uploadNames .hint {
+  margin: 8px 0 16px;
+}
+/* Room for the focus outline, which scrolling would cut off. */
+#uploadNames .songs {
+  max-height: calc(50vh / var(--zoom));
+  margin: 0 -4px;
+  padding: 0 4px;
+  overflow: auto;
+}
+#uploadNames fieldset {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+#uploadNames legend {
+  padding: 0 0 8px;
+  font: var(--small-strong);
+  overflow-wrap: anywhere;
+}
+#uploadNames input {
+  width: 100%;
+}
+#uploadNames footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ------------------------------------------------------------- queries */
+
+@media (max-width: 720px) {
+  .lyrics main {
+    display: block !important;
+    padding: 0 7% !important;
+  }
+  .lyrics article {
+    display: none;
+  }
+  #lines {
+    font-size: min(var(--size), 7vw);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,0 +1,327 @@
+// Synced lyrics (module `lyrics`): which to show for the current song, and
+// the card they are shown in. shared/lyrics-view.js draws them.
+import { createLyricsCache, cachedLrcRed, lyricsDue, lyricsVerdict } from '../shared/cache.js'
+import { createLyricsView } from '../shared/lyrics-view.js'
+import { REDRAWS, SOURCE_NAMES, localLyrics } from '../shared/settings.js'
+import { createTranslations, withLrcRed } from '../shared/translations.js'
+import { clamp, h, stored } from '../shared/util.js'
+import { playbackTime, resetClock, shiftAt } from './clock.js'
+import { currentSong, emit, on, player, songKey, songOffset, track, view } from './core/app.js'
+import { config } from './core/config.js'
+import { enabled, mountModule } from './core/modules.js'
+import { $ } from './core/shell.js'
+import {
+  clientKey,
+  dropClient,
+  fetchLrcRed,
+  fetchLyrics,
+  hasServerKey,
+  sharedDeezerLyrics,
+  showChallengesIn,
+  validKey,
+} from './lookup.js'
+
+const lyricsBox = $('#lines')
+const offsetSeconds = () => (config.offset + songOffset) / 1000
+
+const lyricsView = createLyricsView({
+  box: lyricsBox,
+  resumeButton: $('#resume'),
+  config,
+  seek: seekTo,
+  duration: () => track.duration,
+  changed: () => restartFrames(),
+  empty: () => (track.id && !pendingId ? [h('button', { textContent: 'Retry', onclick: () => loadLyrics(true) })] : []),
+})
+export const resumeFollowing = lyricsView.resume
+
+function seekTo(row) {
+  const control = player()?.control
+  if (!config.seek || !track.duration || !control?.canSeek?.()) return
+  lyricsView.resume()
+  // Deezer seeks to the fraction given of its track's length less a
+  // second, so aim with that length to land on the line.
+  const length = Number(player()?.getDuration?.()) || track.duration
+  control.seek(clamp((row.start - offsetSeconds() - shiftAt(row.start)) / Math.max(1, length - 1), 0, 1))
+}
+
+// --------------------------------------------------------------- the card
+
+/** The last lyrics shown, to redraw when a display option changes. */
+let lastLyrics = null
+
+function render(data = {}, keep = false) {
+  lastLyrics = data
+  renderCredits(data)
+  renderSource(data)
+  lyricsView.draw(data, keep)
+  lyricsBox.classList.toggle('plain', !lyricsView.count)
+  emit('lyrics', data)
+}
+
+function renderCredits(data) {
+  const box = $('#credits')
+  box.replaceChildren()
+  if (!track.artist) return
+  const credit = (role, name) => {
+    if (name) box.append(h('div', {}, h('strong', { textContent: name }), h('small', { textContent: role })))
+  }
+  box.append(h('b', { textContent: 'Credits' }))
+  credit('Performed by', track.artists || track.artist)
+  if (data.writers?.length) credit('Written by', data.writers.join(', '))
+  else credit('Album', track.album)
+}
+
+/** The source of the lyrics shown, again after a message took its place. */
+export const showSource = () => renderSource(lastLyrics || {})
+function renderSource({ source, credits, spotify, rows }) {
+  const footer = $('#source')
+  footer.title = ''
+  footer.replaceChildren()
+  if (source === 'local') {
+    footer.textContent = 'Local TTML'
+  } else if (source || (spotify && rows?.length)) {
+    footer.textContent = SOURCE_NAMES[source] || source || 'Unknown source'
+    footer.title = spotify ? `Spotify ID ${spotify} · Double-click to copy /get-ttml` : ''
+    for (const role of ['Uploader', 'Maker']) {
+      const person = credits?.[role]
+      if (!person?.url?.startsWith('https://spicylyrics.org/')) continue
+      const link = h('a', {
+        href: person.url,
+        target: '_blank',
+        rel: 'noopener noreferrer',
+        textContent: person.username,
+      })
+      footer.append(' · ' + role + ' ', link)
+    }
+  }
+  const header = $('#fullSource')
+  header.replaceChildren(...Array.from(footer.childNodes, (node) => node.cloneNode(true)))
+  header.title = footer.title
+}
+
+/** The Spotify ID became known for the lyrics that are on screen already. */
+function addSpotify({ spotify }) {
+  if (!spotify || !lastLyrics?.rows?.length || lastLyrics.source === 'local') return
+  lastLyrics.spotify = spotify
+  renderSource(lastLyrics)
+}
+
+// Double-clicking the lyrics' source copies "/get-ttml id:<Spotify ID>".
+for (const label of [$('#source'), $('#fullSource')]) {
+  label.ondblclick = async (event) => {
+    const { source, spotify } = lastLyrics || {}
+    if (!spotify || source === 'local' || event.target.closest('a')) return
+    let message = 'Copied!'
+    try {
+      await navigator.clipboard.writeText('/get-ttml id:' + spotify)
+    } catch {
+      message = 'Could not copy'
+    }
+    label.textContent = message
+    setTimeout(() => label.textContent === message && showSource(), 1500)
+  }
+}
+
+// ------------------------------------------------------------ which lyrics
+
+/** Bumped whenever a lookup's answer would be stale. */
+let generation = 0
+
+/** Lyrics lookup waiting for the module's timer (below), and its track id. */
+let lyricsRequest = null
+let pendingId = ''
+
+/** The setting that the translations at hand were found with. */
+let useDeezer = config.deezerTranslations
+const lyricsCache = createLyricsCache(undefined, undefined, () => useDeezer)
+const translations = createTranslations(fetchLrcRed, async (id) => (useDeezer ? sharedDeezerLyrics(id) : { rows: [] }))
+/** The saved lyrics on screen while a newer sync is looked for. */
+let checking = null
+
+/** Show local TTML if imported, otherwise saved lyrics (unless `fresh`),
+ *  otherwise or when those are old, queue a Spicy Lyrics lookup for the
+ *  lyrics module (below) to fetch. */
+export function loadLyrics(fresh = false) {
+  const load = ++generation
+  checking = null
+  lyricsRequest = null
+  pendingId = ''
+  if (!enabled.lyrics) return
+  if (!view && !fresh) {
+    lyricsView.clear()
+    lastLyrics = null
+    return
+  }
+  if (!track.id) return render({ message: 'Play a song to see lyrics' })
+  const local = localLyrics(stored(songKey('ttml'), null))
+  if (local) return render(local)
+  const { art, artists, ...query } = track
+  const isrc = songIsrc(query.id)
+  const ask = () => {
+    lyricsRequest = { ...query, fresh }
+    translations.ask(isrc, String(query.id))
+  }
+  pendingId = query.id
+  if (fresh) {
+    translations.forget(isrc)
+    ask()
+    return render({ message: 'Checking Spicy Lyrics…' })
+  }
+  lyricsCache.get(String(query.id)).then((saved) => {
+    if (load !== generation || !enabled.lyrics) return
+    if (!saved) {
+      ask()
+      return render({ message: 'Checking Spicy Lyrics…' })
+    }
+    const due = lyricsDue(saved, validKey(clientKey()) || hasServerKey())
+    if (due) checking = { source: saved.data.source, text: JSON.stringify(saved.data.rows) }
+    else pendingId = ''
+    const red = cachedLrcRed(saved, useDeezer)
+    if (red !== undefined && saved.isrc === isrc) translations.remember(isrc, red)
+    showWithLrcRed(query.id, saved.data)
+    if (!due) return
+    if (saved.red !== undefined) translations.forget(isrc)
+    ask()
+  })
+}
+
+export const countSavedLyrics = () => lyricsCache.count()
+/** Delete the saved lyrics of all songs, and look this one up again. */
+export async function resetSavedLyrics() {
+  const deleted = await lyricsCache.clear()
+  if (!deleted) return false
+  translations.clear()
+  loadLyrics(true)
+  return true
+}
+
+const songIsrc = (id) => {
+  const song = currentSong()
+  return String(song.SNG_ID) === String(id) ? String(song.ISRC || '').toUpperCase() : ''
+}
+
+const saveLrcRed = (id, isrc) =>
+  translations.has(isrc) && lyricsCache.update(String(id), { isrc, red: translations.get(isrc) })
+
+/** Lyrics with translations and songwriters from lrc.red or Deezer: added
+ *  now if they have answered, otherwise when they do. */
+function showWithLrcRed(id, data) {
+  const isrc = data.source === 'local' ? '' : songIsrc(id)
+  data = withLrcRed(data, null, config)
+  if (!isrc || !data.rows?.length) return render(data)
+  if (translations.has(isrc)) return render(withLrcRed(data, translations.get(isrc), config))
+  render(data)
+  translations.ask(isrc, String(id)).then((found) => {
+    saveLrcRed(id, isrc)
+    if (lastLyrics === data && track.id === id && found) render(withLrcRed(data, found, config), true)
+  })
+}
+
+const takeLyrics = () => {
+  if (!enabled.lyrics || !view) return null
+  const request = lyricsRequest
+  lyricsRequest = null
+  return request
+}
+const receiveLyrics = (id, data) => {
+  if (!enabled.lyrics || id !== pendingId || id !== track.id) return
+  if (data.early) {
+    // Deezer's, while Spicy Lyrics takes its time. Its answer still comes.
+    if (checking) return
+    checking = { source: data.source, text: JSON.stringify(data.rows) }
+    return showWithLrcRed(id, data)
+  }
+  pendingId = ''
+  const saved = checking
+  checking = null
+  const isrc = songIsrc(id)
+  const verdict = lyricsVerdict(saved, data)
+  if (verdict === 'replace') lyricsCache.put(String(id), isrc, data)
+  else if (verdict === 'keep' && saved) lyricsCache.update(String(id), { at: Date.now() })
+  if (isrc && (saved || translations.has(isrc))) translations.ask(isrc, String(id)).then(() => saveLrcRed(id, isrc))
+  // The saved lyrics stay on screen unless there is something new.
+  if (saved && (verdict !== 'replace' || (saved.source === data.source && JSON.stringify(data.rows) === saved.text))) {
+    if (saved.source === data.source) addSpotify(data)
+    return
+  }
+  showWithLrcRed(id, data)
+}
+
+// The SDK puts its box over the space for it, or in the corner of the page while
+// Verse is closed.
+const verify = $('#verify')
+showChallengesIn(
+  () => (verify.lastChild.offsetWidth ? verify.lastChild : null),
+  (needed) => (verify.hidden = !needed),
+)
+
+mountModule('lyrics', () => {
+  const timer = setInterval(async () => {
+    const query = takeLyrics()
+    if (!query) return
+    const run = ++generation
+    const current = () => enabled.lyrics && run === generation && track.id === query.id
+    const data = await fetchLyrics(query, current, (own) => current() && receiveLyrics(query.id, own))
+    if (current()) receiveLyrics(query.id, data)
+  }, 350)
+  return () => clearInterval(timer)
+})
+
+// ---------------------------------------------------------- highlight loop
+
+// Lighting up words repaints them, which is most of what Verse costs. A 240 Hz
+// screen would do that 240 times a second: this makes it 120, and leaves screens
+// up to 144 Hz as they are. Frames in between aren't even asked for, as each one
+// also updates the moving background. Scrolling and fading keep the screen's rate.
+const NEXT = 6
+/** How often to look whether there is something to do, while paused. */
+const REST = 100
+
+let frameId
+let waitId
+function frame(now) {
+  if (!view || !enabled.lyrics) return
+  waitId = setTimeout(askFrame, lyricsView.count && player()?.isPlaying?.() ? NEXT : REST)
+  if (lyricsView.count) lyricsView.paint(playbackTime(now) + offsetSeconds())
+}
+const askFrame = () => (frameId = requestAnimationFrame(frame))
+function restartFrames() {
+  cancelAnimationFrame(frameId)
+  clearTimeout(waitId)
+  if (view && enabled.lyrics) askFrame()
+}
+
+// ------------------------------------------------------------------ events
+
+on('track', () => loadLyrics())
+on('view', (previous) => {
+  if (view && enabled.lyrics && !previous) resetClock()
+  restartFrames()
+  lyricsView.resume()
+  if (enabled.lyrics && view && (!track.id || (!pendingId && !lyricsView.count))) loadLyrics()
+})
+on('config', (key) => {
+  lyricsView.relight()
+  if (useDeezer !== config.deezerTranslations) {
+    useDeezer = config.deezerTranslations
+    translations.clear()
+    return loadLyrics()
+  }
+  if (REDRAWS.includes(key) && lastLyrics?.rows) render(lastLyrics, true)
+})
+on('module', (id) => {
+  $('#card').hidden = $('#credits').hidden = $('#import').hidden = !enabled.lyrics
+  document.documentElement.toggleAttribute('data-verse-lyrics', enabled.lyrics)
+  if (id !== 'lyrics') return
+  restartFrames()
+  if (enabled.lyrics) return loadLyrics()
+  lastLyrics = null
+  generation++
+  dropClient()
+  lyricsRequest = null
+  pendingId = ''
+  lyricsView.clear()
+  lyricsBox.replaceChildren()
+})
+new ResizeObserver(lyricsView.resume).observe(lyricsBox)

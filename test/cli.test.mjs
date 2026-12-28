@@ -1,0 +1,117 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import asar from '@electron/asar'
+import { createHash } from 'node:crypto'
+import { createRequire } from 'node:module'
+import renderer from '../renderer.cjs'
+import cli from '../cli.cjs'
+
+test('everything the installed mod loads is installed', () => {
+  const seen = new Set()
+  const follow = (file) => {
+    if (seen.has(file)) return
+    seen.add(file)
+    for (const [, name] of fs.readFileSync(file, 'utf8').matchAll(/require\('\.\/([^']+)'\)/g)) follow(name)
+  }
+  follow('boot.cjs')
+  assert.deepEqual(
+    [...seen, ...renderer.assets].filter((file) => !cli.assets.includes(file)),
+    [],
+  )
+})
+
+function workspace(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'verse cli '))
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  return root
+}
+
+test('install, update, repair after upstream replacement, byte-exact uninstall', async (t) => {
+  const root = workspace(t)
+  const src = path.join(root, 'src')
+  const file = path.join(root, 'app.asar')
+  const run = (what) => cli.main([what, '--archive', file])
+
+  fs.mkdirSync(path.join(src, 'build'), { recursive: true })
+  fs.writeFileSync(path.join(src, 'package.json'), JSON.stringify({ name: 'deezer-desktop', main: 'build/main.js' }))
+  fs.writeFileSync(path.join(src, 'native.node'), 'fixture')
+  fs.writeFileSync(path.join(src, 'large.bin'), Buffer.alloc(524301, 17))
+
+  for (const version of ['one', 'two']) {
+    fs.writeFileSync(path.join(src, 'build', 'main.js'), '// ' + version)
+    await asar.createPackageWithOptions(src, file, { unpack: '*.node' })
+
+    const before = fs.readFileSync(file)
+    await run(version === 'one' ? 'install' : 'repair')
+    assert.equal(await run('status'), 'Installed')
+
+    const backup = createHash('sha256').update(before).digest('hex') + '.asar'
+    assert.deepEqual(fs.readFileSync(path.join(root, '.verse-backups', backup)), before)
+
+    await run('update')
+    assert.equal(asar.extractFile(file, 'native.node').toString(), 'fixture')
+    assert.equal(asar.extractFile(file, 'build/main.js').toString().split('Verse CLI').length, 2)
+    assert.ok(asar.extractFile(file, 'verse-mod/boot.cjs').length)
+    for (const name of renderer.assets) {
+      assert.deepEqual(asar.extractFile(file, path.join('verse-mod', name)), fs.readFileSync(name))
+    }
+
+    if (version === 'two') {
+      await run('uninstall')
+      assert.deepEqual(fs.readFileSync(file), before)
+    }
+  }
+})
+
+test(
+  'Linux retains normal shortcut, refuses unrelated overrides and preserves legacy',
+  { skip: process.platform !== 'linux' },
+  (t) => {
+    const root = workspace(t)
+    const desktop = path.join(root, 'deezer.desktop')
+    const link = path.join(root, 'applications/deezer-desktop.desktop')
+    fs.writeFileSync(desktop, '[Desktop Entry]\nName=Deezer\nExec=deezer-desktop %U\n')
+    const run = (cmd) =>
+      cli.linux(
+        cmd,
+        '/usr/share/deezer/app.asar',
+        { name: 'deezer-desktop', version: '1.0.0' },
+        root,
+        desktop,
+        process.execPath,
+      )
+
+    run('install')
+    const dir = path.join(root, 'verse-cli')
+    const staged = path.join(dir, fs.readdirSync(dir)[0], 'renderer.cjs')
+    assert.equal(createRequire(import.meta.url)(staged)(), renderer())
+    assert.match(fs.readFileSync(link, 'utf8'), /Name=Deezer/)
+
+    run('update')
+    run('uninstall')
+    assert.ok(!fs.existsSync(link))
+
+    // Someone else's shortcut.
+    fs.writeFileSync(link, 'custom')
+    assert.throws(() => run('install'))
+
+    // The original Linux mod's.
+    fs.mkdirSync(path.join(root, 'deezer-verse'))
+    fs.writeFileSync(link, 'X-Verse=true\n')
+    run('install')
+    run('uninstall')
+    run('install')
+    assert.equal(fs.readFileSync(link, 'utf8'), 'X-Verse=true\n')
+
+    // Switching from it keeps the app icon chosen in Verse.
+    fs.writeFileSync(link, 'X-Verse=true\nIcon=verseheart-green\n')
+    fs.writeFileSync(desktop, '[Desktop Entry]\nName=Deezer\nExec=deezer-desktop %U\nIcon=deezer-desktop\n')
+    run('uninstall')
+    run('update')
+    assert.match(fs.readFileSync(link, 'utf8'), /^Icon=verseheart-green$/m)
+    assert.match(fs.readFileSync(link, 'utf8'), /^X-VerseCLI=true$/m)
+  },
+)

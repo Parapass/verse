@@ -1,0 +1,30 @@
+# Pushing a tag such as v0.6.0 publishes that version. Running this by hand on
+# the tag builds it again, as after SPICY_LIBRARY_KEY was set.
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: node configure.cjs
+        env:
+          SPICY_LIBRARY_KEY: ${{ secrets.SPICY_LIBRARY_KEY }}
+      - run: npm test
+      - run: npm pack
+      - run: |
+          gh release view "$GITHUB_REF_NAME" || gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --generate-notes
+          gh release upload "$GITHUB_REF_NAME" ./*.tgz --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}

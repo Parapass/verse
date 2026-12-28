@@ -1,0 +1,195 @@
+// Asks for a song's lyrics from the page: Spicy Lyrics through its SDK, Deezer
+// as a signed-out visitor.
+import { DEEZER_QUERY, askOnce, bestLyrics, normalizeDeezer } from '../shared/deezer.js'
+import { lookup } from '../shared/spicy.js'
+import { CLIENT_ID } from '../shared/translations.js'
+
+// ------------------------------------------------------------ Spicy Lyrics
+
+// Only what the user can fix gets a message.
+export const MESSAGES = {
+  not_approved: 'This Spicy Lyrics app needs approval.',
+  origin_not_allowed: 'This key does not cover the Deezer web origin.',
+  wrong_app_type: 'Use an approved Website or Library key.',
+  key_refused: 'Check your client key and app status.',
+  missing_scope: 'This app needs lyrics access.',
+  endpoint_disabled: 'Check access to both search and lyrics.',
+  401: 'Spicy Lyrics rejected the key.',
+  403: 'Spicy Lyrics denied access. Check app permissions.',
+}
+// After these a client of the SDK refuses every further call, so the next
+// lookup needs a new one.
+const FATAL = ['frame_blocked', 'sdk_outdated', 'verification_failed', ...Object.keys(MESSAGES)]
+const KEY = 'verse.desktop.publishableKey'
+export const validKey = (value) => /^sl_pk_[a-zA-Z0-9_-]{20,80}$/.test(value)
+// renderer.cjs defines LIBRARY_KEY around the bundle: '' without one.
+export const hasLibraryKey = () => !!LIBRARY_KEY
+export const clientKey = () => LIBRARY_KEY || localStorage.getItem(KEY) || ''
+export const saveClientKey = (value) => localStorage.setItem(KEY, value)
+export const removeClientKey = () => localStorage.removeItem(KEY)
+
+// On Linux the main process can ask with the user's server key, which stays there
+// (spicy.cjs). It takes queued songs and hands back what it found.
+let serverKey = false
+export const hasServerKey = () => serverKey
+let known
+const serverKnown = globalThis.verseSpicyServer ? new Promise((resolve) => (known = resolve)) : Promise.resolve()
+globalThis.verseSpicyKey = (has) => {
+  serverKey = has === true
+  known?.()
+}
+let queue = []
+let lastId = 0
+const waiting = new Map()
+globalThis.verseSpicyRequest = () => queue.splice(0)
+globalThis.verseSpicyReceive = (id, data) => {
+  waiting.get(id)?.(data)
+  waiting.delete(id)
+}
+async function askServer(track) {
+  // Retry also finds a key that was saved since.
+  if (!track.fresh) await serverKnown
+  if (!globalThis.verseSpicyServer || !(serverKey || track.fresh)) return { unkeyed: true }
+  const id = ++lastId
+  const { title, artist, isrc, duration } = track
+  const data = await new Promise((resolve) => {
+    waiting.set(id, resolve)
+    queue.push({ id, title, artist, isrc: String(isrc || ''), duration })
+    setTimeout(() => globalThis.verseSpicyReceive(id, { failed: true, message: '' }), 100000)
+  })
+  if (!data.failed) serverKey = !data.unkeyed
+  return data
+}
+
+// The SDK (developers.spicylyrics.org/docs/sdk) checks once that a person is
+// listening, in a frame of its own. The client holds the result, so it is kept.
+let activeClient = null
+let challenge = { container: null, onChallenge() {} }
+/** Where the SDK shows its box when that check needs a click: `container`
+ *  returns an element, or null for the corner of the page, and `onChallenge`
+ *  is called with whether the box is there. */
+export const showChallengesIn = (container, onChallenge) => (challenge = { container, onChallenge })
+/** Drop the client and its frame. */
+export function dropClient() {
+  activeClient?.api.destroy?.()
+  activeClient = null
+  challenge.onChallenge(false)
+}
+
+async function askSpicy(track, isCurrent) {
+  const key = clientKey()
+  if (activeClient && (activeClient.key !== key || (track.fresh && activeClient.failed))) dropClient()
+  if (!validKey(key)) {
+    const data = await askServer(track)
+    if (!data.unkeyed) return data
+    const message = 'Add your Spicy Lyrics client key under Lyrics, or import TTML under This song.'
+    return { unkeyed: true, message }
+  }
+  try {
+    if (!activeClient) {
+      const { createClient } = await import('https://cdn.spicylyrics.org/sdk.js')
+      if (!isCurrent()) return {}
+      activeClient ??= {
+        key,
+        api: createClient({ key, challengeContainer: challenge.container, onChallenge: challenge.onChallenge }),
+      }
+    }
+    const client = activeClient
+    client.failed = true
+    let timer
+    try {
+      const data = await Promise.race([
+        lookup(track, client.api, MESSAGES),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(Error('Timeout')), 45000)
+        }),
+      ])
+      client.failed = !!data.failed
+      if (client === activeClient && FATAL.includes(String(data.problem))) dropClient()
+      return data
+    } finally {
+      clearTimeout(timer)
+    }
+  } catch {
+    return { failed: true, message: '' }
+  }
+}
+
+// ------------------------------------------------------------------ Deezer
+
+// The guest token deezer.com gives signed-out visitors, and no cookies, so
+// the user's account is not involved. Only the song's ID is sent, and the
+// language to translate to.
+const DEEZER_GUEST = 'https://auth.deezer.com/login/anonymous?jo=p&rto=c'
+const DEEZER_API = 'https://pipe.deezer.com/api'
+
+let guest = { token: '', until: 0 }
+async function guestToken(fetcher) {
+  if (Date.now() < guest.until) return guest.token
+  const options = { credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(8000) }
+  const response = await fetcher(DEEZER_GUEST, options)
+  const token = response.ok && (await response.json()).jwt
+  if (!token) throw Error('no guest token')
+  // It lasts six minutes.
+  guest = { token, until: Date.now() + 5 * 60000 }
+  return token
+}
+
+/** Deezer's synced lyrics for a song ID, without rows when it has none, or
+ *  null when Deezer could not be asked, twice. */
+export async function deezerLyrics(id, fetcher = fetch, pause = 1500) {
+  // The user's own uploads have negative IDs, and no lyrics on Deezer.
+  if (!/^\d{1,18}$/.test(id)) return normalizeDeezer(null)
+  const first = await askDeezer(id, fetcher)
+  if (first) return first
+  await new Promise((resolve) => setTimeout(resolve, pause))
+  return askDeezer(id, fetcher)
+}
+async function askDeezer(id, fetcher) {
+  try {
+    const response = await fetcher(DEEZER_API, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept-Language': navigator.language,
+        Authorization: 'Bearer ' + (await guestToken(fetcher)),
+      },
+      body: JSON.stringify({ query: DEEZER_QUERY, variables: { id: String(id) } }),
+      credentials: 'omit',
+      redirect: 'error',
+      signal: AbortSignal.timeout(8000),
+    })
+    if (!response.ok) throw Error('HTTP ' + response.status)
+    const { data } = await response.json()
+    return data?.track ? normalizeDeezer(data.track.lyrics) : null
+  } catch {
+    guest = { token: '', until: 0 }
+    return null
+  }
+}
+
+/** The same, for whoever wants them. */
+export const sharedDeezerLyrics = askOnce(deezerLyrics)
+
+// -------------------------------------------------------------------- both
+
+// After Deezer had to stand in for a failing Spicy Lyrics, that is left alone
+// until this Date.now(), unless asked by hand (Retry).
+let spicyPaused = 0
+/** The best lyrics for `track`; `early` may get Deezer's before that. */
+export async function fetchLyrics(track, isCurrent = () => true, early = () => {}) {
+  const paused = !track.fresh && Date.now() < spicyPaused
+  const spicy = paused ? Promise.resolve({ failed: true, message: '' }) : askSpicy(track, isCurrent)
+  const data = await bestLyrics(() => sharedDeezerLyrics(String(track.id)), spicy, early)
+  if (!paused && data.partial && data.source === 'deezer') spicyPaused = Date.now() + 60000
+  return data
+}
+
+/** lrc.red's TTML for an ISRC (shared/translations.js). */
+export async function fetchLrcRed(isrc) {
+  // A page cannot set its User-Agent, so lrc.red takes this instead.
+  const headers = { 'X-Client-ID': CLIENT_ID }
+  const options = { credentials: 'omit', headers, signal: AbortSignal.timeout(12000) }
+  const response = await fetch(`https://lrc.red/s/${isrc}.ttml`, options)
+  return { status: response.status, text: response.status === 200 ? await response.text() : '' }
+}
