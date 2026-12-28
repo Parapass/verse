@@ -66,7 +66,7 @@ On Windows:
 
 - **Linux:** tested with the Arch-style system package. Flatpak and Snap don't work.
 - **Windows:** not yet tested in the real app. The Microsoft Store version doesn't work.
-- **macOS:** not yet tested in the real app. Verse doesn't change signed apps, so it may refuse to install.
+- **macOS:** Verse replaces Deezer's signature with one made on your Mac, since macOS won't open a changed app without one. Uninstalling puts Deezer's own back. If macOS blocks the change, allow your terminal under **System Settings › Privacy & Security › App Management**.
 
 If Deezer isn't found, end the line for Linux and macOS with `| sh -s install --archive /path/to/app.asar`.
 

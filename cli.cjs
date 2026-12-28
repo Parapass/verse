@@ -8,6 +8,7 @@ const { finished } = require('node:stream/promises')
 const { createHash } = require('node:crypto')
 const asar = require('@electron/asar')
 const { candidates, compatible } = require('./paths.cjs')
+const { signedApp } = require('./mac.cjs')
 // Everything boot.cjs needs. A test follows its requires, so none is missing.
 const assets = [
   'boot.cjs',
@@ -229,6 +230,7 @@ async function archive(action, file) {
   const dir = path.join(parent, '.verse-backups')
   const manifest = path.join(dir, digest + '.json')
   if (action === 'status') return exists(manifest) ? 'Installed' : 'Unknown patched archive'
+  const app = signedApp(parent)
   let original = digest
   let source = file
   if (patched) {
@@ -239,9 +241,12 @@ async function archive(action, file) {
     check(hash(source) === original, 'Backup mismatch. No changes made.')
   }
   if (action !== 'uninstall') {
-    check(!exists(path.join(parent, '../_CodeSignature')), 'Signed macOS bundle. No changes made.')
+    if (!patched) app?.verify()
     const plist = path.join(parent, '../Info.plist')
-    check(!exists(plist) || !read(plist).includes('ElectronAsarIntegrity'), 'Sealed application. No changes made.')
+    check(
+      app || !exists(plist) || !read(plist).includes('ElectronAsarIntegrity'),
+      'Sealed application. No changes made.',
+    )
     if (process.platform === 'win32') {
       for (const name of fs.readdirSync(path.dirname(parent)).filter((n) => /deezer.*\.exe$/i.test(n))) {
         const binary = fs.readFileSync(path.join(parent, '..', name))
@@ -262,6 +267,7 @@ async function archive(action, file) {
       fs.mkdirSync(dir, { recursive: true })
       const backup = path.join(dir, original + '.asar')
       if (!exists(backup)) fs.copyFileSync(source, backup, fs.constants.COPYFILE_EXCL)
+      if (!patched) app?.save()
       if (!patched) check(hash(backup) === original, 'Backup verification failed.')
       if (patched) {
         source = path.join(temp, 'original.asar')
@@ -274,10 +280,23 @@ async function archive(action, file) {
     }
     check(hash(file) === digest, 'Deezer changed during installation. Retry.')
     fs.chmodSync(target, fs.statSync(file).mode & 0o777)
+    if (action === 'uninstall') app?.restore()
     fs.renameSync(target, file)
     asar.uncache(file)
+  } catch (error) {
+    if (!patched) app?.clean()
+    throw error
   } finally {
     fs.rmSync(temp, { recursive: true, force: true })
+  }
+  if (app && action === 'uninstall') app.clean()
+  else if (app) {
+    try {
+      app.sign(createHash('sha256').update(asar.getRawHeader(file).headerString).digest('hex'))
+    } catch (error) {
+      await archive('uninstall', file)
+      throw error
+    }
   }
   return action === 'uninstall' ? 'Restored original Deezer archive.' : 'Installed. Open Deezer normally.'
 }

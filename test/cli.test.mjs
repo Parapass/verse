@@ -75,6 +75,83 @@ test('install, update, repair after upstream replacement, byte-exact uninstall',
   }
 })
 
+// With a stand-in for macOS's codesign. checks/mac.mjs does this with the real
+// one, on the real Deezer.
+test(
+  'a signed Mac app is signed again, and gets its own signature back',
+  { skip: process.platform === 'win32' },
+  async (t) => {
+    const root = workspace(t)
+    const contents = path.join(root, 'Deezer.app/Contents')
+    const file = path.join(contents, 'Resources/app.asar')
+    const src = path.join(root, 'src')
+    const bin = path.join(root, 'bin')
+    const log = path.join(root, 'log')
+    const run = (what) => cli.main([what, '--archive', file])
+    const write = (name, data, mode) => {
+      fs.mkdirSync(path.dirname(name), { recursive: true })
+      fs.writeFileSync(name, data, { mode })
+    }
+    const files = () =>
+      Object.fromEntries(
+        fs
+          .readdirSync(contents, { recursive: true })
+          .filter((name) => fs.statSync(path.join(contents, name)).isFile())
+          .map((name) => [name, fs.readFileSync(path.join(contents, name), 'base64')]),
+      )
+
+    write(path.join(src, 'package.json'), JSON.stringify({ name: 'deezer-desktop', main: 'build/main.js' }))
+    write(path.join(src, 'build/main.js'), '// Deezer')
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    await asar.createPackage(src, file)
+    const plist = (hash) =>
+      `<key>CFBundleExecutable</key> <string>Deezer</string> <key>ElectronAsarIntegrity</key> <dict><string>SHA256</string> <string>${hash}</string></dict>`
+    write(path.join(contents, 'Info.plist'), plist('0'.repeat(64)))
+    write(path.join(contents, '_CodeSignature/CodeResources'), 'Deezer')
+    write(path.join(contents, 'MacOS/Deezer'), 'Deezer', 0o755)
+    write(
+      path.join(bin, 'codesign'),
+      `#!/bin/sh
+echo "$@" >> '${log}'
+for app; do :; done
+case "$1" in
+  --verify) [ ! -e '${root}/damaged' ] ;;
+  --display) echo 'designated => anchor apple' ;;
+  --force) [ ! -e '${root}/fails' ] && echo Verse | tee "$app/Contents/MacOS/Deezer" > "$app/Contents/_CodeSignature/CodeResources" ;;
+esac`,
+      0o755,
+    )
+    write(path.join(bin, 'xattr'), '#!/bin/sh\n', 0o755)
+    const before = files()
+    const PATH = process.env.PATH
+    t.after(() => (process.env.PATH = PATH))
+    process.env.PATH = bin + ':' + PATH
+
+    write(path.join(root, 'damaged'), '')
+    await assert.rejects(run('install'), /Reinstall Deezer first/)
+    assert.deepEqual(files(), before)
+    fs.unlinkSync(path.join(root, 'damaged'))
+
+    write(path.join(root, 'fails'), '')
+    await assert.rejects(run('install'), /could not sign/)
+    assert.deepEqual(files(), before)
+    fs.unlinkSync(path.join(root, 'fails'))
+
+    for (const action of ['install', 'update']) {
+      await run(action)
+      assert.equal(await run('status'), 'Installed')
+      const header = createHash('sha256').update(asar.getRawHeader(file).headerString).digest('hex')
+      assert.equal(fs.readFileSync(path.join(contents, 'Info.plist'), 'utf8'), plist(header))
+      assert.equal(fs.readFileSync(path.join(contents, 'MacOS/Deezer'), 'utf8'), 'Verse\n')
+      assert.match(fs.readFileSync(log, 'utf8'), /--force --sign - -r=designated => anchor apple .*Deezer\.app\n$/)
+    }
+
+    await run('uninstall')
+    assert.deepEqual(files(), before)
+    assert.equal(fs.statSync(path.join(contents, 'MacOS/Deezer')).mode & 0o777, 0o755)
+  },
+)
+
 test(
   'Linux retains normal shortcut, refuses unrelated overrides and preserves legacy',
   { skip: process.platform !== 'linux' },

@@ -1,6 +1,6 @@
 {
   "name": "verse-deezer-cli",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "private": true,
   "description": "Install Verse into an existing Deezer Desktop installation",
   "bin": {
@@ -31,6 +31,7 @@
     "wallet.py",
     "window.cjs",
     "paths.cjs",
+    "mac.cjs",
     "renderer.cjs",
     "configure.cjs",
     "providers.cjs",

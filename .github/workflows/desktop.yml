@@ -31,3 +31,20 @@ jobs:
           name: verse-cli
           path: '*.tgz'
           if-no-files-found: error
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - name: Try the real Deezer for Mac
+        run: |
+          curl -fsSL --retry 2 -o "$RUNNER_TEMP/deezer.dmg" https://www.deezer.com/desktop/download/artifact-darwin-x64-8.0.10
+          echo "ce9e1196eaa30d904ae71e327a3b107a5a222cf27d3728bdd994317e89d49fdf  $RUNNER_TEMP/deezer.dmg" | shasum -a 256 -c
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/deezer" "$RUNNER_TEMP/deezer.dmg"
+          node checks/mac.mjs "$RUNNER_TEMP/deezer/Deezer.app"

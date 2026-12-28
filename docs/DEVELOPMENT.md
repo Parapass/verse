@@ -18,9 +18,9 @@ node cli.cjs install    # after npm run build
 
 ## How it installs
 
-On Linux with the system package, Verse makes a Deezer shortcut for your user and leaves the app itself alone. Elsewhere it keeps a backup of `app.asar` in `.verse-backups` and adds a startup hook to the original. It refuses apps that are signed or that check their archive.
+On Linux with the system package, Verse makes a Deezer shortcut for your user and leaves the app itself alone. Elsewhere it keeps a backup of `app.asar` in `.verse-backups` and adds a startup hook to the original. On macOS it then signs the app again (`mac.cjs`), after checking that Deezer's own signature is intact. It refuses Windows apps that check their archive.
 
-`install.sh` and `install.ps1` download the release, and Node.js if needed, into a `verse-installer` folder in the user's data folder, and run `cli.cjs` from there. `npm pack && node checks/install.mjs` tests them. The release also works with `npm install --global`, which adds a `verse` command.
+`install.sh` and `install.ps1` download the release, and Node.js if needed, into a `verse-installer` folder in the user's data folder, and run `cli.cjs` from there. `npm pack && node checks/install.mjs` tests them. On a Mac, `node checks/mac.mjs /path/to/Deezer.app` tries a copy of the real app. The release also works with `npm install --global`, which adds a `verse` command.
 
 ## Provider names
 
