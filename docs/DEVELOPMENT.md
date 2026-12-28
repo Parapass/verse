@@ -1,0 +1,35 @@
+# Development
+
+```sh
+npm ci --ignore-scripts
+npm test
+npm run lint
+node cli.cjs install    # after npm run build
+```
+
+## Where things are
+
+- `src/`: the page, one file per feature, loaded by `src/main.js`. `src/core/` holds what they share. Switches are in `src/core/module-flags.js`.
+- `shared/`: code that Verse for Android uses too. Read [its README](../shared/README.md) before changing it.
+- `*.cjs`: the installer (`cli.cjs`) and what runs in Deezer's main process (`boot.cjs`).
+- `checks/`: checks in a real Electron window, such as `electron --user-data-dir=$(mktemp -d) checks/mods.cjs`.
+
+`npm run build` bundles `src/` and `shared/` into `dist/`. See [DESIGN.md](DESIGN.md) for how things should look.
+
+## How it installs
+
+On Linux with the system package, Verse makes a Deezer shortcut for your user and leaves the app itself alone. Elsewhere it keeps a backup of `app.asar` in `.verse-backups` and adds a startup hook to the original. It refuses apps that are signed or that check their archive.
+
+## Provider names
+
+`providers.json` names the distributors shown in Track details. Verse downloads it from this repository at startup and never uploads your own names. `npm run providers:sync` copies those into a checkout.
+
+## Spicy Lyrics keys
+
+- Client keys (`sl_pk_…`) only go through the [client SDK](https://developers.spicylyrics.org/docs/sdk).
+- Server keys (`sl_sk_…`) are for your own use on Linux. `spicy.cjs` reads one from KWallet, and it never reaches the page.
+- Release builds include the client key from the `SPICY_LIBRARY_KEY` Actions secret. Anyone can read it in the download, so never put a server key there.
+
+## Release
+
+Set the version in `package.json` and the README, then push a tag such as `v0.6.0`. To rebuild a release, run its workflow again on the tag.

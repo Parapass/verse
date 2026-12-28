@@ -8,7 +8,7 @@ With a client key (`sl_pk_...`), Verse uses the **Spicy Lyrics SDK**. When you f
 
 Verse itself gives the SDK only the song: its title, artist and length, and its ISRC or Spotify ID. Nothing about you or your Deezer account is sent.
 
-With your own server key (Linux, see the README) there is no frame and no check. The same details of the song go straight to Spicy Lyrics' API, which sees your IP address.
+With your own server key (Linux, see [DEVELOPMENT.md](DEVELOPMENT.md)) there is no frame and no check. The same details of the song go straight to Spicy Lyrics' API, which sees your IP address.
 
 Saved lyrics from Spicy Lyrics are deleted from your device 30 days after they were last received, as its terms ask.
 
