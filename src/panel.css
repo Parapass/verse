@@ -144,9 +144,13 @@
 :is(.side, .lyrics) #lines button {
   border-radius: 9px;
 }
-.side #lines button {
+/* The row of an interlude has no height until its dots show. */
+.side #lines button:not(.gap) {
   padding: 0.25em 0;
   filter: none;
+}
+.side #lines button.gap {
+  padding-inline: 0;
 }
 :is(.side, .lyrics) #lines button:hover {
   background: #ffffff16;

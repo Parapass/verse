@@ -1,5 +1,5 @@
 // The Lyrics and This song pages, and importing TTML.
-import { lyricsSettings, renderSavedLyrics } from '../shared/settings.js'
+import { lyricsSettings, range, renderSavedLyrics } from '../shared/settings.js'
 import { parseTTML } from '../shared/ttml.js'
 import { addButton, clamp, h } from '../shared/util.js'
 import { setSongOffset, songKey, songOffset, track } from './core/app.js'
@@ -178,6 +178,13 @@ $('#import').onclick = () => headerPicker.click()
 
 PAGES.Lyrics.items.push(
   ...lyricsSettings(FONTS, 'Click'),
+  range('Refresh rate', 'fps', 15, 240, 15, ' fps'),
+  (fields) =>
+    fields.append(
+      note(
+        'How often words light up. Lower is easier on your computer, higher is smoother, up to what your screen can show.',
+      ),
+    ),
   'Spicy Lyrics',
   renderSpicySettings,
   'Saved lyrics',

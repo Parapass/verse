@@ -10,6 +10,7 @@ import { currentSong, emit, on, player, songKey, songOffset, track, view } from 
 import { config } from './core/config.js'
 import { enabled, mountModule } from './core/modules.js'
 import { $ } from './core/shell.js'
+import { createPacer } from './frame-rate.js'
 import {
   clientKey,
   dropClient,
@@ -270,11 +271,11 @@ mountModule('lyrics', () => {
 
 // ---------------------------------------------------------- highlight loop
 
-// Lighting up words repaints them, which is most of what Verse costs. A 240 Hz
-// screen would do that 240 times a second: this makes it 120, and leaves screens
-// up to 144 Hz as they are. Frames in between aren't even asked for, as each one
-// also updates the moving background. Scrolling and fading keep the screen's rate.
-const NEXT = 6
+// Lighting up words repaints them, which is most of what Verse costs, so how
+// often is a setting (config.fps). Frames in between aren't even asked for, as
+// each one also updates the moving background. Scrolling and fading keep the
+// screen's rate.
+const pacer = createPacer()
 /** How often to look whether there is something to do, while paused. */
 const REST = 100
 
@@ -282,13 +283,22 @@ let frameId
 let waitId
 function frame(now) {
   if (!view || !enabled.lyrics) return
-  waitId = setTimeout(askFrame, lyricsView.count && player()?.isPlaying?.() ? NEXT : REST)
+  if (lyricsView.count && player()?.isPlaying?.()) {
+    // Not less the time since `now`: all frames come that much after theirs.
+    const wait = pacer.wait(now, config.fps)
+    if (wait) waitId = setTimeout(askFrame, wait)
+    else askFrame()
+  } else {
+    pacer.skip()
+    waitId = setTimeout(askFrame, REST)
+  }
   if (lyricsView.count) lyricsView.paint(playbackTime(now) + offsetSeconds())
 }
 const askFrame = () => (frameId = requestAnimationFrame(frame))
 function restartFrames() {
   cancelAnimationFrame(frameId)
   clearTimeout(waitId)
+  pacer.skip()
   if (view && enabled.lyrics) askFrame()
 }
 

@@ -13,6 +13,7 @@ export const DEFAULTS = {
   cover: true,
   appIcon: 'Purple',
   accent: 'Original',
+  fps: 120,
 }
 const storedConfig = stored(STORAGE_CONFIG, {})
 export const config = { ...DEFAULTS, ...storedConfig }

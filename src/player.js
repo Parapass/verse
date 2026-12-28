@@ -27,12 +27,20 @@ for (const [name, title] of Object.entries({
       syncPlayer()
       openDetails()
     } else {
-      setView(view === name ? '' : name)
+      // The queue would cover the lyrics.
+      const closeQueue = openQueue()
+      closeQueue?.click()
+      setView(view === name && !closeQueue ? '' : name)
     }
   }
   button.dataset.verseButton = name
   playerButtons[name] = button
 }
+
+/** The button that closes Deezer's queue, while that is open. Deezer puts it in
+ *  the player's element, after the row with the controls. */
+const openQueue = () =>
+  document.querySelector('#page_player > :first-child ~ * svg[data-testid=ChevronBottomIcon]')?.closest('button')
 
 /** Deezer's artwork where ours has taken its place. */
 const replaced = new WeakMap()
@@ -107,7 +115,9 @@ function restoreLyricsButton() {
  *  modules are removed. */
 function placePlayerButtons(bar) {
   const ours = Object.values(playerButtons)
-  const controls = [...bar.querySelectorAll('button,[role="button"],a')].filter((b) => !ours.includes(b))
+  // Not the open queue after it (openQueue), whose songs and buttons would match.
+  const row = bar.firstElementChild
+  const controls = [...(row || bar).querySelectorAll('button,[role="button"],a')].filter((b) => !ours.includes(b))
   const describe = (b) =>
     [b.dataset.testid, b.title, b.ariaLabel, b.getAttribute('href'), b.querySelector('svg')?.dataset.testid].join(' ')
   const find = (pattern) => controls.find((b) => pattern.test(describe(b)))
@@ -117,7 +127,6 @@ function placePlayerButtons(bar) {
     controls.find((b) => b.ariaLabel === 'Open context menu') ||
     find(/playlist.*add|add.*playlist/i) ||
     (favoriteIndex >= 0 ? controls[favoriteIndex + 1] : null)
-  const row = bar.firstElementChild
   const left = row?.firstElementChild || bar
   const right = row?.lastElementChild || bar
   const { info, lyrics } = playerButtons
