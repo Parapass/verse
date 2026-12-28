@@ -261,7 +261,7 @@ test('a recording missing from search is found through another song of its album
   assert.deepEqual({ ...(await plays(['1', '2', '3'])) }, { 1: 7, 2: 20 })
   assert.deepEqual(asked, ['GBABC2500002', 'GBABC2500001', 'GBABC2500003'])
 })
-test('the barcode finds the album before its other songs do, and a failed search is not repeated', async (t) => {
+test('one search by barcode finds the whole album, and a failed search is not repeated', async (t) => {
   const asked = []
   let known = true
   const { verse, plays } = await setup(t, [index], [], null, [], async (query) => {
@@ -281,10 +281,23 @@ test('the barcode finds the album before its other songs do, and a failed search
     song(id, { isrc: 'GBABC250000' + id, albumId: '5', ...(id > 2 && { album: 'Other', albumId: '6' }) })
   verse.album = async (id) => ({ upc: id === '5' ? '012345678901' : '' })
   assert.deepEqual({ ...(await plays(['1', '2'])) }, { 1: 10, 2: 20 })
-  assert.deepEqual(asked.splice(0), ['GBABC2500001 100', 'upc 012345678901'])
+  assert.deepEqual(asked.splice(0), ['upc 012345678901'])
   known = false
   assert.deepEqual({ ...(await plays(['3', '4', '5'])) }, {})
   assert.deepEqual(asked, ['GBABC2500003 100', 'GBABC2500004 100', 'GBABC2500005 100'])
+})
+test('a song that is not on the album found by barcode is searched for by itself', async (t) => {
+  const asked = []
+  const { verse, plays } = await setup(t, [index], [], null, [], async (query) => {
+    asked.push(query[0])
+    return query[0] === 'upc'
+      ? { count: null, rows: [['Song 1', 100, 10]] }
+      : { count: 20, rows: [['Song 2', 100, 20]] }
+  })
+  verse.song = async (id) => song(id, { isrc: 'GBABC250000' + id, albumId: '5' })
+  verse.album = async () => ({ upc: '012345678901' })
+  assert.deepEqual({ ...(await plays(['2', '1'])) }, { 1: 10, 2: 20 })
+  assert.deepEqual(asked, ['upc', 'GBABC2500002'])
 })
 test('songs that Spotify gave no answer for are asked again later', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })

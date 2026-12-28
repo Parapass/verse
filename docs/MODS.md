@@ -27,11 +27,11 @@ Turning a mod off undoes what it did through the API below. To remove it, delete
 It looks for totals in this order and stops when it finds them:
 
 1. [Kworb](https://kworb.net/spotify/artists.html)'s charts, by artist
-2. Spotify, by the recording's ISRC or the album's barcode, signed out
+2. Spotify, by the album's barcode or the recording's ISRC, signed out
 3. The artist's public Spotify page, found through Kworb or a [Hugging Face dataset](https://huggingface.co/datasets/flaser381/spotify-avd)
 4. [spotify81](https://spotify.checkleaked.cc/spotify-play-count-api) on RapidAPI, only if you set it up
 
-These services see your IP address and the artist, album or recording that is looked up. Totals are kept on your device and refreshed after a day.
+These services see your IP address and the artist, album or recording that is looked up. Totals are kept on your device and refreshed after a day. Which Spotify album each song is on is kept in `play-counts.json`, next to the mods folder, since Spotify allows few searches. Delete it to start over.
 
 For spotify81, set your own RapidAPI key as `VERSE_SPOTIFY81_KEY` in Deezer's environment and restart Deezer. One playlist can use many requests, so check your plan's limits and prices first.
 

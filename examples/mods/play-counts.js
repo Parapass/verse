@@ -130,10 +130,13 @@ function retryLater(id, publish) {
 }
 const unanswered = new WeakSet()
 
-// Recordings Spotify's search does not have, and albums searched for already.
+// What Spotify's search does not have, and albums searched for already.
 const unlisted = new Set()
 const searched = new Set()
-/** `others()` gives the songs listed with it. */
+const searchedSongs = new Set()
+/** Spotify allows few searches, so one for the album comes first, and songs are
+ *  only searched for if it isn't found or the song isn't on it.
+ *  `others()` gives the songs listed with it. */
 async function onSpotify(song, others) {
   const isrc = recording(song)
   if (!ISRC.test(isrc)) return
@@ -143,33 +146,43 @@ async function onSpotify(song, others) {
     let rows = (await before) || []
     let count = inAlbum(rows, song)
     if (count !== undefined || stopped) return { rows, count }
-    const look = async (query, code) => {
-      const found = unlisted.has(code) ? { rows: [] } : await query()
-      if (found) unanswered.delete(song)
-      else unanswered.add(song)
-      if (found?.rows?.length) rows = found.rows
-      else if (found && found.count == null) unlisted.add(code)
+    let silent = false
+    const look = async (code, query) => {
+      if (unlisted.has(code)) return { count: null, rows: [] }
+      const found = await query()
+      if (!found) silent = true
+      else if (found.rows.length > rows.length) rows = found.rows
+      else if (!found.rows.length && found.count == null) unlisted.add(code)
       return found
     }
-    const found = await look(() => ask(song), isrc)
-    if (!found || found.count != null || rows.length || !song.album || searched.has(key))
-      return { rows, count: found?.count }
+    const done = (count) => {
+      if (silent && count == null) unanswered.add(song)
+      else unanswered.delete(song)
+      return { rows, count }
+    }
 
-    // Spotify's search misses some recordings. Look for the album instead: by
-    // its barcode, then by its other songs, once.
-    const upc = song.albumId && (await verse.album(song.albumId).catch(() => null))?.upc
-    if (/^\d{12,14}$/.test(upc) && !stopped) {
-      if (!(await look(() => window.versePlayChart('spotify:upc:' + upc), upc))) return { rows }
+    // The album, by its barcode.
+    if (song.albumId && !searched.has(key)) {
+      const upc = (await verse.album(song.albumId).catch(() => null))?.upc
+      if (stopped) return { rows }
+      const known = /^\d{12,14}$/.test(upc)
+      if (!known || (await look(upc, () => window.versePlayChart('spotify:upc:' + upc)))) searched.add(key)
+      count = inAlbum(rows, song)
+      if (count !== undefined || stopped) return done(count)
     }
-    if (!rows.length) {
-      const siblings = (await others()).filter((other) => albumOf(other) === key && ISRC.test(recording(other)))
-      for (const other of siblings.slice(0, 15)) {
-        if (stopped || rows.length) break
-        if (!(await look(() => ask(other), recording(other)))) return { rows }
-      }
+
+    // The song, by its recording ID.
+    const found = await look(isrc, () => ask(song))
+    if (!found || found.count != null || rows.length || !song.album || searchedSongs.has(key)) return done(found?.count)
+
+    // Spotify's search misses some recordings. Look for the album's others, once.
+    const siblings = (await others()).filter((other) => albumOf(other) === key && ISRC.test(recording(other)))
+    for (const other of siblings.slice(0, 15)) {
+      if (stopped || rows.length) break
+      if (!(await look(recording(other), () => ask(other)))) return done()
     }
-    searched.add(key)
-    return { rows, count: count ?? inAlbum(rows, song) }
+    searchedSongs.add(key)
+    return done(inAlbum(rows, song))
   }
   const result = run()
   albums.delete(key)

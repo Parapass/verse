@@ -1,5 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import streams from '../streams.cjs'
 
 const id = (letter) => letter.repeat(22)
@@ -33,7 +36,7 @@ const EMBED =
 const json = (value, status = 200, headers = {}) => new Response(JSON.stringify(value), { status, headers })
 
 /** Spotify, with the `found` songs and albums and the songs of every album. */
-function spotify({ songs = [], albums = {}, tracks = [], hash, limited } = {}) {
+function spotify({ songs = [], albums = {}, tracks = [], hash, limited, gone, file } = {}) {
   const log = []
   const request = async (url, options) => {
     assert.equal(options.credentials, 'omit')
@@ -42,7 +45,7 @@ function spotify({ songs = [], albums = {}, tracks = [], hash, limited } = {}) {
       return new Response('<script src="https://open.spotifycdn.com/cdn/build/web-player/web-player.0a1b.js">')
     if (url.includes('spotifycdn')) return new Response(`x("getAlbum","query","${hash}",null)`)
     assert.equal(options.headers.Authorization, 'Bearer guest')
-    if (limited) return log.push('limited') && json({}, 429, { 'retry-after': '3600' })
+    if (limited && url.includes('/search?')) return log.push('limited') && json({}, 429, { 'retry-after': '3600' })
     if (url.includes('/search?')) {
       const query = new URL(url).searchParams
       log.push(query.get('q'))
@@ -50,11 +53,12 @@ function spotify({ songs = [], albums = {}, tracks = [], hash, limited } = {}) {
     }
     const { variables, extensions } = JSON.parse(options.body)
     if (hash && extensions.persistedQuery.sha256Hash !== hash) return log.push('old') && json('Invalid query hash', 412)
+    if (gone) return log.push('gone') && json({ data: { albumUnion: {} } })
     log.push(variables.uri + (variables.offset ? '+' + variables.offset : ''))
     const items = tracks.slice(variables.offset, variables.offset + variables.limit)
     return json({ data: { albumUnion: { tracksV2: { totalCount: tracks.length, items } } } })
   }
-  return { log, ...streams.createStreams(request) }
+  return { log, ...streams.createStreams(request, { file, saveDelay: 0 }) }
 }
 
 test('finds the recording, prefers the same album and gives all its songs', async () => {
@@ -116,4 +120,82 @@ test('when Spotify limits requests or fails, it is left alone', async () => {
   })
   for (let n = 0; n < 4; n++) assert.equal(await offline.lookup('GBABC2500001'), null)
   assert.equal(asked, 2)
+})
+
+/** Spotify again and again, as after restarts of Deezer, with one file. */
+function restarts(t) {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'verse streams '))
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }))
+  const file = path.join(folder, 'Verse', 'play-counts.json')
+  const saved = () => new Promise((done) => setTimeout(done, 20))
+  return { file, start: (options) => spotify({ ...options, file }), saved }
+}
+const searches = (log) => log.filter((entry) => /^(isrc|upc):/.test(entry))
+const DAY = 86400000
+
+test('what searches found, or did not, is remembered after a restart', async (t) => {
+  const { start, saved } = restarts(t)
+  const options = {
+    songs: [hit(id('x'), 'Record')],
+    albums: { 'upc:0724384960650': [{ id: id('x') }] },
+    tracks: [track('Song', '5000')],
+  }
+  const first = start(options)
+  assert.equal((await first.lookup('GBABC2500001', 180)).count, 5000)
+  await first.album('724384960650')
+  await first.album('1724384960650')
+  assert.equal(searches(first.log).length, 4)
+  await saved()
+
+  // The totals themselves are read again.
+  const second = start({ ...options, tracks: [track('Song', '6000')] })
+  assert.equal((await second.lookup('GBABC2500001', 180)).count, 6000)
+  assert.deepEqual((await second.album('724384960650')).rows, [['Song', 180, 6000]])
+  assert.deepEqual((await second.album('1724384960650')).rows, [])
+  assert.deepEqual(second.log, ['token', 'spotify:album:' + id('x')])
+})
+test('a miss is looked for again after three days, and an album that is gone after one', async (t) => {
+  const { file, start, saved } = restarts(t)
+  const write = (age) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    const found = [
+      ['1724384960650', { at: Date.now() - age * DAY }],
+      ['724384960650', { at: Date.now() - age * DAY, album: id('x') }],
+    ]
+    fs.writeFileSync(file, JSON.stringify({ waits: {}, found }))
+  }
+  write(2)
+  const early = start({ gone: true })
+  assert.deepEqual((await early.album('1724384960650')).rows, [])
+  assert.deepEqual(searches(early.log), [])
+  assert.equal(await early.album('724384960650'), null)
+  await early.album('724384960650')
+  assert.equal(searches(early.log).length, 2)
+  await saved()
+  write(4)
+  const late = start()
+  await late.album('1724384960650')
+  assert.deepEqual(searches(late.log), ['upc:1724384960650'])
+})
+test('a pause Spotify asks for outlasts a restart, but known albums are still read', async (t) => {
+  const { start, saved } = restarts(t)
+  const options = { albums: { 'upc:1724384960650': [{ id: id('x') }] }, tracks: [track('Song', '5000')] }
+  await start(options).album('1724384960650')
+  await saved()
+  const limited = start({ ...options, limited: true })
+  assert.equal(await limited.lookup('GBABC2500001', 180), null)
+  assert.deepEqual(limited.log, ['token', 'limited'])
+
+  const next = start(options)
+  for (let n = 0; n < 3; n++) assert.equal(await next.lookup('GBABC2500001', 180), null)
+  assert.deepEqual((await next.album('1724384960650')).rows, [['Song', 180, 5000]])
+  assert.deepEqual(next.log, ['token', 'spotify:album:' + id('x')])
+})
+test('a damaged or unwritable file does no harm', async (t) => {
+  const { file, start } = restarts(t)
+  fs.mkdirSync(file, { recursive: true })
+  assert.deepEqual((await start().album('1724384960650')).rows, [])
+  fs.rmdirSync(file)
+  fs.writeFileSync(file, '{"found":')
+  assert.deepEqual((await start().album('1724384960650')).rows, [])
 })

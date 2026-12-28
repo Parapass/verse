@@ -1,9 +1,19 @@
 // Spotify stream totals by recording (ISRC), for the play counts mod. Asks what
 // Spotify's web player asks, signed out: with the visitor token that Spotify
 // puts in its public embed pages. Two small answers per album, no page to run.
+//
+// Spotify allows few searches. So what they found is kept in a file, and so is
+// the time until which Spotify wants to be left alone.
+const fs = require('node:fs')
+const path = require('node:path')
 const TIMEOUT = 8000
 const KEEP = 600000
 const FIRST_PAUSE = 60000
+const DAY = 86400000
+// A song Spotify doesn't have may still come out there.
+const KEEP_MISS = 3 * DAY
+const LONGEST_WAIT = 7 * DAY
+const MOST_FOUND = 5000
 const ISRC = /^[A-Z]{2}[A-Z0-9]{3}\d{7}$/
 const ID = /^[a-zA-Z0-9]{22}$/
 
@@ -21,13 +31,64 @@ const MOST_PARTS = 5
 const near = (a, b) => !a || !b || Math.abs(a - b) <= 3
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
-function createStreams(request = fetch, { timeout = TIMEOUT, firstPause = FIRST_PAUSE } = {}) {
+/** What searches found, by ISRC and length or by barcode: { at, album } and for
+ *  songs { id, name, seconds }, or only { at } for a miss. Also `waits`, until
+ *  when not to ask Spotify for a `search` or for `other` things. */
+function createMemory(file, saveDelay) {
+  let found = new Map()
+  const waits = { search: 0, other: 0 }
+  try {
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8'))
+    found = new Map(saved.found.filter(([, entry]) => entry.at && (!entry.album || ID.test(entry.album))))
+    // A wrong clock must not stop it for good.
+    for (const kind in waits) waits[kind] = Math.min(saved.waits[kind] || 0, Date.now() + LONGEST_WAIT)
+  } catch {
+    // None yet, or damaged: start over.
+  }
+
+  let timer
+  function save() {
+    clearTimeout(timer)
+    timer = undefined
+    if (!file) return
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true })
+      fs.writeFileSync(file + '.tmp', JSON.stringify({ waits, found: [...found] }), { mode: 0o600 })
+      fs.renameSync(file + '.tmp', file)
+    } catch {
+      // Then only until Deezer quits.
+    }
+  }
+  return {
+    waits,
+    wait(kind, ms) {
+      waits[kind] = Date.now() + Math.min(LONGEST_WAIT, ms)
+      save()
+    },
+    get(key) {
+      const entry = found.get(key)
+      return entry && (entry.album || Date.now() - entry.at < KEEP_MISS) ? entry : undefined
+    },
+    set(key, entry) {
+      found.delete(key)
+      if (entry) found.set(key, entry)
+      if (found.size > MOST_FOUND) found.delete(found.keys().next().value)
+      timer ??= setTimeout(save, saveDelay).unref()
+      return entry
+    },
+  }
+}
+
+function createStreams(request = fetch, { timeout = TIMEOUT, firstPause = FIRST_PAUSE, file, saveDelay = 1000 } = {}) {
+  const memory = createMemory(file, saveDelay)
   let failures = 0
   let pause = firstPause
   let pausedUntil = 0
   let queue = Promise.resolve()
 
   async function send(url, options = {}) {
+    const kind = url.startsWith(SEARCH) ? 'search' : 'other'
+    if (Date.now() < memory.waits[kind]) throw Object.assign(Error('Spotify wants a pause.'), { waiting: true })
     const response = await request(url, {
       credentials: 'omit',
       redirect: 'error',
@@ -35,9 +96,9 @@ function createStreams(request = fetch, { timeout = TIMEOUT, firstPause = FIRST_
       ...options,
     })
     if (response.ok) return response
-    const wait = Number(response.headers.get('retry-after')) || 0
-    if (response.status === 429) pausedUntil = Date.now() + Math.max(60, wait) * 1000
-    throw Object.assign(Error('Spotify answered ' + response.status), { status: response.status })
+    const waiting = response.status === 429
+    if (waiting) memory.wait(kind, Math.max(60, Number(response.headers.get('retry-after')) || 0) * 1000)
+    throw Object.assign(Error('Spotify answered ' + response.status), { status: response.status, waiting })
   }
 
   let visitor = { token: '', until: 0 }
@@ -88,7 +149,9 @@ function createStreams(request = fetch, { timeout = TIMEOUT, firstPause = FIRST_
       hash = await currentHash()
       return post()
     })
-    return answer.data.albumUnion.tracksV2
+    const songs = answer.data?.albumUnion?.tracksV2
+    if (!songs) throw Object.assign(Error('No such album.'), { gone: true })
+    return songs
   }
 
   /** Albums read before, by ID, as their songs are asked for one by one. */
@@ -117,29 +180,50 @@ function createStreams(request = fetch, { timeout = TIMEOUT, firstPause = FIRST_
     if (albums.size > 30) albums.delete(albums.keys().next().value)
     return songs
   }
+  /** Reads the album of something remembered, and forgets it if the album is
+   *  gone, unless it was only just found. */
+  async function readFound(key, entry) {
+    try {
+      return await readAlbum(entry.album)
+    } catch (error) {
+      if (error.gone && Date.now() - entry.at > DAY) memory.set(key)
+      throw error
+    }
+  }
   const listed = (songs) => songs.map(({ title, duration, count }) => [title, duration, count])
 
-  async function find(isrc, duration, album) {
+  async function searchSong(isrc, duration, album) {
     const found = (await search('track', 'isrc:' + isrc)).filter(
       (track) => ID.test(track.album?.id) && near(track.duration_ms / 1000, duration),
     )
     const match = found.find((track) => same(track.album.name, album)) || found[0]
-    if (!match) return { count: null, rows: [] }
+    if (!match) return { at: Date.now() }
+    const { id, name, duration_ms: ms } = match
+    return { at: Date.now(), album: match.album.id, id, name, seconds: ms / 1000 }
+  }
+  async function find(isrc, duration, album) {
+    const key = isrc + ' ' + duration
+    const match = memory.get(key) || memory.set(key, await searchSong(isrc, duration, album))
+    if (!match.album) return { count: null, rows: [] }
 
-    const songs = await readAlbum(match.album.id)
-    const titled = songs.filter((song) => same(song.title, match.name) && near(song.duration, match.duration_ms / 1000))
+    const songs = await readFound(key, match)
+    const titled = songs.filter((song) => same(song.title, match.name) && near(song.duration, match.seconds))
     // Two that fit equally are not a match.
     const song = songs.find(({ id }) => id === match.id) || (titled.length === 1 ? titled[0] : null)
     return { count: song?.count ?? null, rows: listed(songs) }
   }
 
   /** An album by its barcode. Spotify lists some with a zero in front. */
-  async function findAlbum(upc) {
+  async function searchAlbum(upc) {
     for (const code of [upc, ...(upc.length === 12 ? ['0' + upc] : [])]) {
       const found = (await search('album', 'upc:' + code)).filter(({ id }) => ID.test(id))
-      if (found.length === 1) return { count: null, rows: listed(await readAlbum(found[0].id)) }
+      if (found.length === 1) return { at: Date.now(), album: found[0].id }
     }
-    return { count: null, rows: [] }
+    return { at: Date.now() }
+  }
+  async function findAlbum(upc) {
+    const match = memory.get(upc) || memory.set(upc, await searchAlbum(upc))
+    return { count: null, rows: match.album ? listed(await readFound(upc, match)) : [] }
   }
 
   /** Both give { count, rows } with the album's songs, or null when unavailable. */
@@ -150,10 +234,10 @@ function createStreams(request = fetch, { timeout = TIMEOUT, firstPause = FIRST_
       failures = 0
       pause = firstPause
       return result
-    } catch {
-      if (++failures >= 2) {
+    } catch (error) {
+      if (!error.waiting && ++failures >= 2) {
         failures = 0
-        pausedUntil = Math.max(pausedUntil, Date.now() + pause)
+        pausedUntil = Date.now() + pause
         pause = Math.min(KEEP, pause * 2)
       }
       return null

@@ -158,7 +158,8 @@ function install(page, enabled) {
 let streams
 function albumStreams(song) {
   const { createStreams } = require('./streams.cjs')
-  streams ??= createStreams()
+  const { configDir } = require('./paths.cjs')
+  streams ??= createStreams(fetch, { file: require('node:path').join(configDir(), 'play-counts.json') })
   return song[0] === 'upc' ? streams.album(song[1]) : streams.lookup(...song)
 }
 /** `spotify:ISRC:seconds:album`, or `spotify:upc:UPC` */
