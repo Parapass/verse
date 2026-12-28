@@ -23,6 +23,15 @@ test('everything the installed mod loads is installed', () => {
   )
 })
 
+test('the install scripts get this version, and the same Node.js', () => {
+  const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8'))
+  const sh = fs.readFileSync('install.sh', 'utf8')
+  const ps = fs.readFileSync('install.ps1', 'utf8')
+  assert.equal(sh.match(/^VERSION=(.+)$/m)[1], version)
+  assert.equal(ps.match(/\$Version = '(.+)'/)[1], version)
+  assert.equal(sh.match(/^NODE=(.+)$/m)[1], ps.match(/\$NodeVersion = '(.+)'/)[1])
+})
+
 function workspace(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'verse cli '))
   t.after(() => fs.rmSync(root, { recursive: true, force: true }))

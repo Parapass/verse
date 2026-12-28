@@ -1,6 +1,6 @@
 {
   "name": "verse-deezer-cli",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "private": true,
   "description": "Install Verse into an existing Deezer Desktop installation",
   "bin": {
@@ -61,5 +61,8 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Parapass/verse.git"
-  }
+  },
+  "bundleDependencies": [
+    "@electron/asar"
+  ]
 }

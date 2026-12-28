@@ -30,27 +30,37 @@ Verse adds synced lyrics, a Now Playing sidebar and other improvements to the De
 
 ## Install
 
-You need the Deezer desktop app and [Node.js](https://nodejs.org) 22 or later.
+You need the Deezer desktop app. Quit it completely, also from the tray, and run one line.
 
-1. Download the `.tgz` file from the newest [release](https://github.com/Parapass/verse/releases).
-2. Quit Deezer completely, also from the tray.
-3. Run this in the folder with the download:
+**Linux and macOS**, in a terminal:
 
-   ```sh
-   npm install --global --ignore-scripts ./verse-deezer-cli-0.6.1.tgz
-   verse install
-   ```
+```sh
+curl -fsSL https://raw.githubusercontent.com/Parapass/verse/main/install.sh | sh
+```
 
-4. Open Deezer as usual. The gear in the top bar opens Verse settings.
+**Windows**, in PowerShell:
 
-| Command           | What it does                              |
-| ----------------- | ----------------------------------------- |
-| `verse status`    | Shows whether Deezer and Verse were found |
-| `verse update`    | Applies a newer version of Verse          |
-| `verse repair`    | Puts Verse back after a Deezer update     |
-| `verse uninstall` | Removes Verse from Deezer                 |
+```powershell
+irm https://raw.githubusercontent.com/Parapass/verse/main/install.ps1 | iex
+```
 
-If Deezer isn't found, add `--archive "/path/to/app.asar"`. To remove Verse completely, run `verse uninstall`, then `npm uninstall --global verse-deezer-cli`.
+Then open Deezer as usual. The gear in the top bar opens Verse settings.
+
+Run the same line again to update Verse, or to put it back after a Deezer update. The scripts ([Linux and macOS](install.sh), [Windows](install.ps1)) use your Node.js 22 or later, or download a copy just for Verse.
+
+### Uninstall
+
+Quit Deezer first. On Linux and macOS:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Parapass/verse/main/install.sh | sh -s uninstall
+```
+
+On Windows:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Parapass/verse/main/install.ps1))) uninstall
+```
 
 ### Supported systems
 
@@ -58,7 +68,9 @@ If Deezer isn't found, add `--archive "/path/to/app.asar"`. To remove Verse comp
 - **Windows:** not yet tested in the real app. The Microsoft Store version doesn't work.
 - **macOS:** not yet tested in the real app. Verse doesn't change signed apps, so it may refuse to install.
 
-If Deezer doesn't start or play, quit it and run `verse uninstall`.
+If Deezer isn't found, end the line for Linux and macOS with `| sh -s install --archive /path/to/app.asar`.
+
+If Deezer doesn't start or play, quit it and uninstall Verse.
 
 ## Lyrics
 

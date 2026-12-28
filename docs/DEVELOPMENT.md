@@ -20,6 +20,8 @@ node cli.cjs install    # after npm run build
 
 On Linux with the system package, Verse makes a Deezer shortcut for your user and leaves the app itself alone. Elsewhere it keeps a backup of `app.asar` in `.verse-backups` and adds a startup hook to the original. It refuses apps that are signed or that check their archive.
 
+`install.sh` and `install.ps1` download the release, and Node.js if needed, into a `verse-installer` folder in the user's data folder, and run `cli.cjs` from there. `npm pack && node checks/install.mjs` tests them. The release also works with `npm install --global`, which adds a `verse` command.
+
 ## Provider names
 
 `providers.json` names the distributors shown in Track details. Verse downloads it from this repository at startup and never uploads your own names. `npm run providers:sync` copies those into a checkout.
@@ -32,4 +34,4 @@ On Linux with the system package, Verse makes a Deezer shortcut for your user an
 
 ## Release
 
-Set the version in `package.json` and the README, then push a tag such as `v0.6.0`. To rebuild a release, run its workflow again on the tag.
+Set the version in `package.json`, `install.sh` and `install.ps1`, then push a tag such as `v0.6.0`. To rebuild a release, run its workflow again on the tag.
