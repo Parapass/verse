@@ -21,6 +21,7 @@ const assets = [
   'app/spicy.cjs',
   'app/wallet.py',
   'app/window.cjs',
+  'app/verification.cjs',
   'dist/spicy.cjs',
   'app/renderer.cjs',
   'app/providers.cjs',

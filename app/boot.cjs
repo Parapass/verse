@@ -3,10 +3,12 @@ const { app } = require('electron')
 const code = require('./renderer.cjs')()
 const icon = process.platform === 'linux' ? require('./appicon.cjs') : null
 const spicy = require('./spicy.cjs')
+const identify = require('./verification.cjs')
 require('./window.cjs')
 
 app.on('web-contents-created', (_event, contents) => {
   if (contents.getType() !== 'window') return
+  identify(contents.session, app.userAgentFallback)
 
   let quiet
   const stop = () => {
