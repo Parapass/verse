@@ -39,8 +39,16 @@ function signedApp(resources) {
   return {
     /** Only a Deezer that is still as its maker signed it is changed. */
     verify() {
-      const { ok, stderr } = run('codesign', '--verify', '-R=anchor apple generic', app)
-      if (!ok) throw Error("Deezer's signature is damaged. Reinstall Deezer first. No changes made.\n" + stderr)
+      const whole = run('codesign', '--verify', app)
+      if (!whole.ok)
+        throw Error("Deezer's signature is damaged. Reinstall Deezer first. No changes made.\n" + whole.stderr)
+      const own = run('codesign', '--verify', '-R=anchor apple generic', app)
+      if (!own.ok)
+        throw Error(
+          'This copy of Deezer was changed or re-signed by something else. ' +
+            'Reinstall it from deezer.com, then run this again. No changes made.\n' +
+            own.stderr,
+        )
     },
     save() {
       fs.mkdirSync(saved, { recursive: true })

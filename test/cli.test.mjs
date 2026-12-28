@@ -115,7 +115,7 @@ test(
 echo "$@" >> '${log}'
 for app; do :; done
 case "$1" in
-  --verify) [ ! -e '${root}/damaged' ] ;;
+  --verify) [ ! -e '${root}/damaged' ] && case "$2" in -R=*) [ ! -e '${root}/resigned' ] ;; esac ;;
   --display) echo 'designated => anchor apple' ;;
   --force) [ ! -e '${root}/fails' ] && echo Verse | tee "$app/Contents/MacOS/Deezer" > "$app/Contents/_CodeSignature/CodeResources" ;;
 esac`,
@@ -131,6 +131,11 @@ esac`,
     await assert.rejects(run('install'), /Reinstall Deezer first/)
     assert.deepEqual(files(), before)
     fs.unlinkSync(path.join(root, 'damaged'))
+
+    write(path.join(root, 'resigned'), '')
+    await assert.rejects(run('install'), /re-signed by something else/)
+    assert.deepEqual(files(), before)
+    fs.unlinkSync(path.join(root, 'resigned'))
 
     write(path.join(root, 'fails'), '')
     await assert.rejects(run('install'), /could not sign/)

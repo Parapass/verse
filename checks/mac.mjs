@@ -91,6 +91,15 @@ try {
   must('codesign', '--verify', '--deep', '--strict', app)
   must('codesign', '--verify', '-R=' + original, app)
   must('diff', '-r', process.argv[2], app)
+
+  // Copies that are not as Deezer made them are left alone, and it says why.
+  const refused = () =>
+    run(process.execPath, 'cli.cjs', 'install', '--archive', path.join(app, 'Contents/Resources/app.asar'))
+  must('codesign', '--force', '--sign', '-', app)
+  assert.match(refused().text, /re-signed by something else/)
+  fs.writeFileSync(path.join(app, 'Contents/Resources/extra'), '')
+  assert.match(refused().text, /signature is damaged/)
+  console.log('ok refused')
 } finally {
   fs.rmSync(root, { recursive: true, force: true })
 }
