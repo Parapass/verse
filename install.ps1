@@ -9,7 +9,7 @@
   $ProgressPreference = 'SilentlyContinue'
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-  $Version = '0.6.4'
+  $Version = '0.6.5'
   $NodeVersion = '24.24.0'
   $Sums = @{
     x64   = '97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc'
