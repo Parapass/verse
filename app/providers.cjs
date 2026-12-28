@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 const local = path.join(require('./paths.cjs').configDir(), 'providers.json')
-const bundled = path.join(__dirname, 'providers.json')
+const bundled = path.join(__dirname, '../providers.json')
 const cache = path.join(path.dirname(local), 'providers.shared.json')
 
 // --------------------------------------------------------------- the files

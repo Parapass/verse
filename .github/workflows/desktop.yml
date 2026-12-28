@@ -20,7 +20,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: node configure.cjs
+      - run: node app/configure.cjs
       - run: npm test
       - run: npm run lint
       - run: npm pack

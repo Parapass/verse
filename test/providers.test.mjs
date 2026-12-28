@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { EventEmitter } from 'node:events'
 import { runInNewContext } from 'node:vm'
 import { setTimeout as wait } from 'node:timers/promises'
-import providers from '../providers.cjs'
+import providers from '../app/providers.cjs'
 
 test('migrate only provider IDs, apply edits, merge for distribution', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'verse-'))

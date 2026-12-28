@@ -3,7 +3,7 @@
 // Deezer's servers are stand-ins.
 const { app, BrowserWindow, session } = require('electron')
 const assert = require('node:assert/strict')
-const renderer = require('../renderer.cjs')
+const renderer = require('../app/renderer.cjs')
 
 const PAGE = `<!doctype html>
 <div id="page_player">

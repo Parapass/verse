@@ -2,7 +2,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 
-const config = path.join(__dirname, 'src', 'library.json')
+const config = path.join(__dirname, '../src/library.json')
 
 function validate(key) {
   if (typeof key !== 'string' || (key !== '' && !/^sl_pk_[a-zA-Z0-9_-]{20,80}$/.test(key))) {

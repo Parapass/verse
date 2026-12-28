@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import paths from '../paths.cjs'
+import paths from '../app/paths.cjs'
 
 test('Windows per-user installation', () => {
   assert.equal(

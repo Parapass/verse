@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import streams from '../streams.cjs'
+import streams from '../app/streams.cjs'
 
 const id = (letter) => letter.repeat(22)
 const hit = (album, name, seconds = 180) => ({

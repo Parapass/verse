@@ -167,7 +167,7 @@ async function main() {
     await win.webContents.loadURL('https://www.deezer.com/')
     await run(`window.isrc = '${isrc}';` + PLAYER + (key ? ADD_KEY : REMOVE_KEY))
 
-    await run(require('../renderer.cjs')())
+    await run(require('../app/renderer.cjs')())
     await new Promise((resolve) => setTimeout(resolve, 1500))
 
     const shown = await run(`document.querySelector('#verse-root').shadowRoot.querySelector('#lines').textContent`)

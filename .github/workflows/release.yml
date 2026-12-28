@@ -18,7 +18,7 @@ jobs:
           node-version: 22
       - run: npm ci --ignore-scripts
       - run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
-      - run: node configure.cjs
+      - run: node app/configure.cjs
         env:
           SPICY_LIBRARY_KEY: ${{ secrets.SPICY_LIBRARY_KEY }}
       - run: npm test

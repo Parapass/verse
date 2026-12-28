@@ -1,4 +1,4 @@
-import renderer from '../renderer.cjs'
+import renderer from '../app/renderer.cjs'
 import { Script } from 'node:vm'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -108,7 +108,7 @@ test('public preview never calls a personal server adapter', async (t) => {
 })
 
 test('build refuses a server secret', async () => {
-  const { default: validate } = await import('../configure.cjs')
+  const { default: validate } = await import('../app/configure.cjs')
   assert.throws(() => validate('sl_sk_' + 'x'.repeat(12)))
   assert.doesNotMatch(renderer(), /wallet\.py|takeVersePersonal|child_process/)
 })

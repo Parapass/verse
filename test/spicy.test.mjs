@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import spicy from '../spicy.cjs'
+import spicy from '../app/spicy.cjs'
 
 const KEY = 'sl_sk_example'
 const track = { title: 'Song & co', artist: 'Artist', isrc: '', duration: 100 }

@@ -5,7 +5,7 @@
 const { app, BrowserWindow, session } = require('electron')
 const fs = require('node:fs')
 const path = require('node:path')
-const renderer = require('../renderer.cjs')
+const renderer = require('../app/renderer.cjs')
 
 const option = (name) => process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3)
 const out = path.resolve(option('out') || 'design-shots')

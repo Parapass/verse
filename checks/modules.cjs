@@ -1,6 +1,6 @@
 // Run with Electron and a temporary --user-data-dir. No live Deezer profile.
 const { app, BrowserWindow, session } = require('electron')
-const renderer = require('../renderer.cjs')
+const renderer = require('../app/renderer.cjs')
 
 const URL_DEEZER = 'https://www.deezer.com/'
 

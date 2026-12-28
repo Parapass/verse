@@ -3,7 +3,7 @@
 // stand-ins, and minutes last a moment.
 const { app, BrowserWindow, session } = require('electron')
 const assert = require('node:assert/strict')
-const renderer = require('../renderer.cjs')
+const renderer = require('../app/renderer.cjs')
 
 const PAGE = `<!doctype html><meta charset="utf-8">
 <div class="page-topbar"><button aria-label="Notifications"></button></div>

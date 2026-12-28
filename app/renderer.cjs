@@ -6,7 +6,7 @@ const scripts = ['vendor/kawarp.js', 'dist/verse.js']
 const assets = ['src/library.json', 'src/verse.css', 'src/panel.css', ...scripts]
 
 module.exports = function renderer() {
-  const read = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8')
+  const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8')
   return `(()=>{
     if(location.origin!=='https://www.deezer.com'||window!==window.top||document.getElementById('verse-root')) return
     const LIBRARY_KEY=${JSON.stringify(require('./configure.cjs')(JSON.parse(read('src/library.json')).key))}

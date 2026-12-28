@@ -7,7 +7,7 @@ const path = require('node:path')
 
 const config = fs.mkdtempSync(path.join(app.getPath('userData'), 'config-'))
 process.env.XDG_CONFIG_HOME = process.env.APPDATA = config
-const mods = require('../mods.cjs')
+const mods = require('../app/mods.cjs')
 const folder = mods.folder()
 fs.mkdirSync(folder, { recursive: true })
 for (const name of ['discord-link.js', 'word-count.js'])
@@ -55,7 +55,7 @@ app
     async function open() {
       await win.loadURL('https://www.deezer.com/')
       await run(`localStorage['verse.ttml.1']=JSON.stringify([{at:0,end:9,text:'One two three',words:[]}]);void 0`)
-      await run(require('../renderer.cjs')())
+      await run(require('../app/renderer.cjs')())
       await mods.attach(win.webContents)
       await run(
         `document.querySelector('.page-topbar button').click();[...${root}.querySelectorAll('#prefs nav button')].find(b=>b.textContent==='Modules').click()`,

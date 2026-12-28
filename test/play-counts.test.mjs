@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createContext, runInContext } from 'node:vm'
-import charts from '../charts.cjs'
-import mods from '../mods.cjs'
+import charts from '../app/charts.cjs'
+import mods from '../app/mods.cjs'
 
 const artist = 'a'.repeat(22)
 const index = '<a href="/spotify/artist/' + artist + '_songs.html">One &amp; Two</a>'

@@ -6,7 +6,7 @@ import path from 'node:path'
 import asar from '@electron/asar'
 import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
-import renderer from '../renderer.cjs'
+import renderer from '../app/renderer.cjs'
 import cli from '../cli.cjs'
 
 test('everything the installed mod loads is installed', () => {
@@ -14,9 +14,10 @@ test('everything the installed mod loads is installed', () => {
   const follow = (file) => {
     if (seen.has(file)) return
     seen.add(file)
-    for (const [, name] of fs.readFileSync(file, 'utf8').matchAll(/require\('\.\/([^']+)'\)/g)) follow(name)
+    for (const [, name] of fs.readFileSync(file, 'utf8').matchAll(/require\('(\.[^']+)'\)/g))
+      follow(path.posix.join(path.posix.dirname(file), name))
   }
-  follow('boot.cjs')
+  follow('app/boot.cjs')
   assert.deepEqual(
     [...seen, ...renderer.assets].filter((file) => !cli.assets.includes(file)),
     [],
@@ -63,7 +64,7 @@ test('install, update, repair after upstream replacement, byte-exact uninstall',
     await run('update')
     assert.equal(asar.extractFile(file, 'native.node').toString(), 'fixture')
     assert.equal(asar.extractFile(file, 'build/main.js').toString().split('Verse CLI').length, 2)
-    assert.ok(asar.extractFile(file, 'verse-mod/boot.cjs').length)
+    assert.ok(asar.extractFile(file, 'verse-mod/app/boot.cjs').length)
     for (const name of renderer.assets) {
       assert.deepEqual(asar.extractFile(file, path.join('verse-mod', name)), fs.readFileSync(name))
     }
@@ -177,7 +178,7 @@ test(
 
     run('install')
     const dir = path.join(root, 'verse-cli')
-    const staged = path.join(dir, fs.readdirSync(dir)[0], 'renderer.cjs')
+    const staged = path.join(dir, fs.readdirSync(dir)[0], 'app/renderer.cjs')
     assert.equal(createRequire(import.meta.url)(staged)(), renderer())
     assert.match(fs.readFileSync(link, 'utf8'), /Name=Deezer/)
 

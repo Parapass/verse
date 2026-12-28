@@ -4,7 +4,7 @@
 // Linux mod saves it. The lookup itself is shared/spicy.js, built by build.mjs.
 const path = require('node:path')
 const { execFile } = require('node:child_process')
-const { lookup } = require('./dist/spicy.cjs')
+const { lookup } = require('../dist/spicy.cjs')
 
 const API = 'https://api.spicylyrics.org/v1/'
 const MESSAGES = {

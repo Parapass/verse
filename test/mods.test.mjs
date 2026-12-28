@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { runInNewContext } from 'node:vm'
-import mods from '../mods.cjs'
+import mods from '../app/mods.cjs'
 
 function folder(t, files) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'verse mods '))

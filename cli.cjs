@@ -7,30 +7,33 @@ const { Readable } = require('node:stream')
 const { finished } = require('node:stream/promises')
 const { createHash } = require('node:crypto')
 const asar = require('@electron/asar')
-const { candidates, compatible } = require('./paths.cjs')
-const { signedApp } = require('./mac.cjs')
-// Everything boot.cjs needs. A test follows its requires, so none is missing.
+const { candidates, compatible } = require('./app/paths.cjs')
+const { signedApp } = require('./installer/mac.cjs')
+// Everything app/boot.cjs needs. A test follows its requires, so none is missing.
 const assets = [
-  'boot.cjs',
-  'mods.cjs',
-  'charts.cjs',
-  'streams.cjs',
-  'paths.cjs',
-  'appicon.cjs',
-  'icon.cjs',
-  'spicy.cjs',
-  'wallet.py',
-  'window.cjs',
+  'app/boot.cjs',
+  'app/mods.cjs',
+  'app/charts.cjs',
+  'app/streams.cjs',
+  'app/paths.cjs',
+  'app/appicon.cjs',
+  'app/icon.cjs',
+  'app/spicy.cjs',
+  'app/wallet.py',
+  'app/window.cjs',
   'dist/spicy.cjs',
-  'renderer.cjs',
-  'providers.cjs',
+  'app/renderer.cjs',
+  'app/providers.cjs',
   'providers.json',
-  'configure.cjs',
-  ...require('./renderer.cjs').assets,
+  'app/configure.cjs',
+  ...require('./app/renderer.cjs').assets,
 ]
 const folders = [...new Set(assets.map((name) => path.posix.dirname(name)))].filter((name) => name !== '.')
 // Files older versions installed, to clean up after them.
-const retired = ['client', 'lyrics', 'modules', 'verse', 'deezer', 'cache'].map((name) => `src/${name}.js`)
+const retired = [
+  ...['client', 'lyrics', 'modules', 'verse', 'deezer', 'cache'].map((name) => `src/${name}.js`),
+  ...assets.filter((name) => name.startsWith('app/')).map((name) => path.basename(name)),
+]
 const read = (file) => fs.readFileSync(file, 'utf8')
 const exists = fs.existsSync
 // Avoid allocating an archive-sized buffer on every verification pass.
@@ -142,7 +145,7 @@ function linux(action, file, pkg, root, desktop, runtime) {
   fs.writeFileSync(
     path.join(stage, 'main.cjs'),
     [
-      "try{require('./boot.cjs')}catch{console.warn('Verse unavailable')}",
+      "try{require('./app/boot.cjs')}catch{console.warn('Verse unavailable')}",
       'const file=' + JSON.stringify(file),
       "require('electron').app.setAppPath(file)",
       "require(file+'/build/main.js')",
@@ -197,7 +200,9 @@ async function build(source, target) {
         if (rel === 'build/main.js') {
           check(!info.unpacked && !bytes.toString().startsWith(marker), 'Unsupported entry point.')
           bytes = Buffer.concat([
-            Buffer.from(marker + "\ntry{require('../verse-mod/boot.cjs')}catch{console.warn('Verse unavailable')}\n;"),
+            Buffer.from(
+              marker + "\ntry{require('../verse-mod/app/boot.cjs')}catch{console.warn('Verse unavailable')}\n;",
+            ),
             bytes,
           ])
         }

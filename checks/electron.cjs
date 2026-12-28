@@ -57,7 +57,7 @@ async function main() {
   console.log('Preferences API:', typeof page.getLastWebPreferences)
 
   await page.executeJavaScript(PLAYER)
-  await page.executeJavaScript(require('../renderer.cjs')())
+  await page.executeJavaScript(require('../app/renderer.cjs')())
   await new Promise((resolve) => setTimeout(resolve, 1300))
 
   const output = await page.executeJavaScript(
