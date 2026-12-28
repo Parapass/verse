@@ -18,7 +18,9 @@ for (const own of ['', '1']) {
   fs.mkdirSync(path.join(src, 'build'), { recursive: true })
   fs.writeFileSync(path.join(src, 'package.json'), JSON.stringify({ name: 'deezer-desktop', main: 'build/main.js' }))
   fs.writeFileSync(path.join(src, 'build', 'main.js'), '// Deezer')
-  await asar.createPackage(src, file)
+  // A copy, as asar still has the file it made open, and Windows keeps such files.
+  await asar.createPackage(src, path.join(root, 'made.asar'))
+  fs.copyFileSync(path.join(root, 'made.asar'), file)
   const before = fs.readFileSync(file)
 
   const data = path.join(root, 'data')
