@@ -312,7 +312,8 @@ async function main([action, flag, arg, ...extra]) {
 // What to do when the system does not let Verse change Deezer's files.
 const refused = {
   win32: 'Quit Deezer completely, also from the tray, and try again.',
-  darwin: 'Quit Deezer, allow your terminal under System Settings > Privacy & Security > App Management, and try again.',
+  darwin:
+    'Quit Deezer, allow your terminal under System Settings > Privacy & Security > App Management, and try again.',
   other: 'You are not allowed to change these files. Check who owns the Deezer folder.',
 }
 if (require.main === module)

@@ -39,7 +39,8 @@
         $Zip = Join-Path $Temp 'node.zip'
         Write-Host 'Downloading Node.js for Verse...'
         Invoke-WebRequest -UseBasicParsing "https://nodejs.org/dist/v$NodeVersion/$Name.zip" -OutFile $Zip
-        if ((Get-FileHash $Zip -Algorithm SHA256).Hash -ne $Sums[$Arch]) { throw 'Verse: the Node.js download is damaged. Try again.' }
+        $Hash = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([IO.File]::ReadAllBytes($Zip))) -replace '-'
+        if ($Hash -ne $Sums[$Arch]) { throw 'Verse: the Node.js download is damaged. Try again.' }
         & $Tar -xf $Zip -C $Temp "$Name/node.exe"
         if ($LASTEXITCODE) { throw 'Verse: could not unpack Node.js.' }
         Remove-Item (Join-Path $Dir 'node-*.exe')

@@ -38,6 +38,7 @@ for (const own of ['', '1']) {
       : ['sh', ['install.sh']]
     const { status, stdout, stderr } = spawnSync(command, [...first, ...args], { env, encoding: 'utf8' })
     assert.equal(status, 0, stdout + stderr)
+    assert.equal(stderr, '')
     return stdout
   }
   const files = () => fs.readdirSync(path.join(data, 'verse-installer')).sort()
