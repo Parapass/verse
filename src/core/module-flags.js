@@ -22,7 +22,7 @@ export const TWEAK_SPECS = {
   ],
   bell: [
     'New releases right away',
-    'Checks the artists you follow every minute around midnight on the Line Islands, and midnight and noon in New York. New releases appear in Deezer’s notifications.',
+    'Checks for new music from artists you follow more often, and shows it in Deezer’s notifications.',
   ],
   copyright: ['Copyright symbols', '© and ℗ before the copyright lines on album pages.'],
   links: ['Direct share links', 'Share copies a deezer.com link instead of a short one.'],

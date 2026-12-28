@@ -37,7 +37,7 @@ You need the Deezer desktop app and [Node.js](https://nodejs.org) 22 or later.
 3. Run this in the folder with the download:
 
    ```sh
-   npm install --global --ignore-scripts ./verse-deezer-cli-0.6.0.tgz
+   npm install --global --ignore-scripts ./verse-deezer-cli-0.6.1.tgz
    verse install
    ```
 
