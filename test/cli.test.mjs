@@ -64,7 +64,7 @@ test('install, update, repair after upstream replacement, byte-exact uninstall',
     await run('update')
     assert.equal(asar.extractFile(file, 'native.node').toString(), 'fixture')
     assert.equal(asar.extractFile(file, 'build/main.js').toString().split('Verse CLI').length, 2)
-    assert.ok(asar.extractFile(file, 'verse-mod/app/boot.cjs').length)
+    assert.ok(asar.extractFile(file, path.join('verse-mod/app/boot.cjs')).length)
     for (const name of renderer.assets) {
       assert.deepEqual(asar.extractFile(file, path.join('verse-mod', name)), fs.readFileSync(name))
     }
