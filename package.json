@@ -1,6 +1,6 @@
 {
   "name": "verse-deezer-cli",
-  "version": "0.6.8",
+  "version": "0.7.0",
   "private": true,
   "description": "Install Verse into an existing Deezer Desktop installation",
   "bin": {
