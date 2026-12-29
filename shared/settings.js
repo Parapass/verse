@@ -62,6 +62,9 @@ export const BACKGROUND_SETTINGS = [
   range('Brightness', 'light', 20, 95, 5, '%'),
 ]
 
+/** The side of a duet's second voice, away from the first. */
+const DUET_SIDE = { Left: 'right', Center: 'right', Right: 'left' }
+
 /** The CSS variables for how lyrics look. `fonts` maps a name to its family,
  *  width and letter spacing. */
 export function lyricsStyle(config, fonts) {
@@ -72,6 +75,7 @@ export function lyricsStyle(config, fonts) {
     lyricSpacing,
     size: config.size + 'px',
     align: config.align.toLowerCase(),
+    duet: DUET_SIDE[config.align],
     blur: config.blur + 'px',
     washBlur: config.soft ? '110px' : '75px',
     light: (config.light / 100) * (config.dim ? 0.72 : 1),

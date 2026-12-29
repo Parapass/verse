@@ -10,6 +10,8 @@ Verse itself gives the SDK only the song: its title, artist and length, and its 
 
 With your own server key (Linux, see [DEVELOPMENT.md](DEVELOPMENT.md)) there is no frame and no check. The same details of the song go straight to Spicy Lyrics' API, which sees your IP address.
 
+Spicy Lyrics also names who uploaded and made a sync. Their small pictures come from Discord, which sees your IP address and which picture it was, but not the song.
+
 Saved lyrics from Spicy Lyrics are deleted from your device 30 days after they were last received, as its terms ask.
 
 ## Deezer and lrc.red

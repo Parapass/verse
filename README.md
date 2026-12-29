@@ -14,19 +14,17 @@ Verse adds synced lyrics, a Now Playing sidebar and other improvements to the De
 
 **Tweaks** are small extras, each with its own switch:
 
-| Tweak                   | What it does                                            |
-| ----------------------- | ------------------------------------------------------- |
-| Track details           | Shows the label, ISRC, UPC and release date             |
-| M4A uploads             | Converts M4A files to MP3 so that you can upload them   |
-| Covers for local songs  | Adds covers to your uploaded songs, on this device only |
-| Real release dates      | Shows an album's own release date, not the original one |
-| New releases right away | Checks for new music from artists you follow more often |
-| Copyright symbols       | Adds © and ℗ to the copyright lines of albums           |
-| Direct share links      | Copies deezer.com links instead of short ones           |
-| Heart next to the time  | Moves the heart in tracklists to make room for titles   |
-| More top tracks         | Shows up to ten top tracks on artist pages              |
-| Compact tracklists      | Fits more songs on the screen (off by default)          |
-| Player scrollbar        | Ends the page's scrollbar above the player              |
+| Tweak                   | What it does                                                                  |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| Exclusive lossless      | Linux: unchanged sound, with your sound device to itself (off by default)     |
+| Track details           | Shows the label, ISRC, UPC, release date and sound format                     |
+| Heart next to the time  | Moves the heart in tracklists to make room for titles                         |
+| Compact tracklists      | Fits more songs on the screen (off by default)                                |
+| Real release dates      | Shows an album's own release date, not the original one                       |
+| New releases right away | Checks for new music from artists you follow more often                       |
+| Local songs             | Uploads M4A files, and adds covers to your songs on this device               |
+| Profile extras          | Shows your plan and country, and changes your picture                         |
+| Small improvements      | More top tracks, direct share links, © and ℗ symbols, and a shorter scrollbar |
 
 ## Install
 

@@ -1,14 +1,18 @@
 // Loaded by Deezer's main process before its first window opens.
-const { app } = require('electron')
+const { app, ipcMain } = require('electron')
 const code = require('./renderer.cjs')()
 const icon = process.platform === 'linux' ? require('./appicon.cjs') : null
 const spicy = require('./spicy.cjs')
 const identify = require('./verification.cjs')
+const exclusive = require('./exclusive.cjs')
 require('./window.cjs')
+
+exclusive.listen(ipcMain)
 
 app.on('web-contents-created', (_event, contents) => {
   if (contents.getType() !== 'window') return
   identify(contents.session, app.userAgentFallback)
+  exclusive.attach(contents.session)
 
   let quiet
   const stop = () => {
@@ -36,6 +40,9 @@ app.on('web-contents-created', (_event, contents) => {
       // Tells the page that spicy.cjs will say whether there is a server key.
       if (process.platform === 'linux') {
         await contents.executeJavaScript("if(location.origin==='https://www.deezer.com')window.verseSpicyServer=true")
+      }
+      if (exclusive.available()) {
+        await contents.executeJavaScript("if(location.origin==='https://www.deezer.com')window.verseExclusive=true")
       }
 
       await contents.executeJavaScript(code)

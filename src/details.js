@@ -2,6 +2,7 @@
 import { addButton, h } from '../shared/util.js'
 import { COVER_URL, currentSong, on, track } from './core/app.js'
 import { coverOf } from './covers.js'
+import { currentFormat, formatLabel, onFormat } from './stream-format.js'
 import { gateway, songById } from './core/gateway.js'
 import { icon } from './core/icons.js'
 import { enabled, mountModule } from './core/modules.js'
@@ -34,6 +35,9 @@ const receiveAlbum = (id, data) => {
   }
   if (detailsDialog.open && id === detailsAlbum) renderCatalog(data)
 }
+
+/** The song's format became known. */
+onFormat(() => detailsDialog.open && renderCatalog(albumCache.get(detailsAlbum)))
 
 function detailRow(parent, label, value) {
   const row = h('div', {}, h('span', { textContent: label }))
@@ -124,6 +128,8 @@ function renderCatalog(album) {
   detailRow(box, 'UPC', song.UPC || album?.upc)
   const stamp = (stampId === id && stampData && formatStreamTime(stampData)) || formatStreamTime(song)
   if (stamp) detailRow(box, 'Stream sub', stamp)
+  const format = id && id === track.id && currentFormat()
+  if (format) detailRow(box, 'Playing', formatLabel(format))
   detailRow(box, 'Track ID', id)
   detailRow(box, 'Album ID', detailsAlbum)
   detailsStatus.textContent =

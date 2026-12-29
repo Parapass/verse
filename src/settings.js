@@ -2,7 +2,7 @@
 import { addButton, h } from '../shared/util.js'
 import { emit, on } from './core/app.js'
 import { config, resetConfig, saveConfig } from './core/config.js'
-import { MODULE_SPECS, TWEAK_SPECS } from './core/module-flags.js'
+import { MODULE_SPECS, TWEAKS } from './core/module-flags.js'
 import { enabled, setModule } from './core/modules.js'
 import { $, closeOnBackdrop, root } from './core/shell.js'
 
@@ -16,7 +16,7 @@ export const PAGES = {
   Lyrics: { when: () => enabled.lyrics, items: [] },
   Appearance: { items: [] },
   'This song': { when: () => enabled.lyrics, items: [] },
-  Tweaks: { when: () => enabled.tweaks, items: [(fields) => addSwitches(fields, TWEAK_SPECS)] },
+  Tweaks: { when: () => enabled.tweaks, items: [renderTweaks] },
   Modules: { items: [renderModuleSettings, 'Reset', renderResetSettings] },
 }
 let settingsPage = 'Lyrics'
@@ -57,14 +57,25 @@ function addSwitches(fields, specs) {
   for (const [id, [label, description]] of Object.entries(specs)) addModuleSwitch(fields, id, label, description)
 }
 
-/** A module's switch, with its name and what it does. */
+function renderTweaks(fields) {
+  for (const [heading, group] of Object.entries(TWEAKS)) {
+    // Only where app/exclusive.cjs works.
+    const shown = group.filter(([ids]) => ids[0] !== 'exclusive' || window.verseExclusive)
+    if (shown.length) fields.append(h('h3', { textContent: heading }))
+    for (const [ids, label, description] of shown) addModuleSwitch(fields, ids, label, description)
+  }
+}
+
+/** The switch of a module, or of several, with its name and what it does. */
 export function addModuleSwitch(fields, id, label, description) {
-  const input = h('input', { type: 'checkbox', checked: enabled[id], dataset: { module: id } })
+  const ids = [id].flat()
+  const isOn = () => ids.some((each) => enabled[each])
+  const input = h('input', { type: 'checkbox', checked: isOn(), dataset: { module: ids.join(' ') } })
   input.onchange = () => {
     try {
-      setModule(id, input.checked)
+      for (const each of ids) setModule(each, input.checked)
     } catch {
-      input.checked = enabled[id]
+      input.checked = isOn()
     }
     renderSettings()
   }

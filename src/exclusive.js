@@ -1,0 +1,194 @@
+// Exclusive lossless (tweak `exclusive`): Deezer's sound goes to app/exclusive.cjs
+// at the song's own sample rate, before the browser converts it. Once an element's
+// sound is taken from it, it cannot be given back, so when this is off it goes to
+// the browser's normal output from here.
+import { withAudioElement } from './audio-element.js'
+import { enabled, mountModule } from './core/modules.js'
+import { say } from './core/notice.js'
+
+/** From the element to the ear: what exclusive.cjs holds, and PipeWire. */
+const DELAY = 0.25
+/** The device is let go after this long a pause. */
+const PAUSE = 5000
+
+// Reads the sound of a song and passes it on in blocks of 20 ms. While there is
+// none, as in a pause, it sends silence, so that the device is not kept waiting.
+const WORKER = `
+let out, reader, rate = 0, block, size = 0, last = 0
+const post = () => { if (size) out.postMessage(block.subarray(0, size)); size = 0 }
+async function read(stream) {
+  const mine = (reader = stream.getReader())
+  let planes = []
+  for (;;) {
+    const { value, done } = await mine.read()
+    if (done || mine !== reader) { value?.close(); return }
+    const { sampleRate, numberOfFrames: frames, numberOfChannels: channels } = value
+    if (sampleRate !== rate) {
+      post()
+      rate = sampleRate
+      block = new Float32Array(Math.round(rate / 50) * 2)
+      out.postMessage({ rate })
+    }
+    if (planes[0]?.length !== frames) planes = [new Float32Array(frames), new Float32Array(frames)]
+    for (const i of [0, 1]) value.copyTo(planes[i], { planeIndex: Math.min(i, channels - 1), format: 'f32-planar' })
+    value.close()
+    for (let i = 0; i < frames; i++) {
+      block[size++] = planes[0][i]
+      block[size++] = planes[1][i]
+      if (size === block.length) post()
+    }
+    last = performance.now()
+  }
+}
+function stop() {
+  reader?.cancel().catch(() => {})
+  reader = null
+  last = 0
+}
+setInterval(() => {
+  const now = performance.now()
+  if (!last || now - last < 100) return
+  post()
+  out.postMessage(new Float32Array(Math.min(Math.round(((now - last) / 1000) * rate), rate / 2) * 2))
+  last = now
+}, 20)
+onmessage = ({ data }) => {
+  if (data.out) {
+    out = data.out
+    out.onmessage = ({ data }) => postMessage(data)
+  } else if (data.stream) {
+    const before = last
+    stop()
+    last = before
+    read(data.stream)
+  } else if (data === 'stop') {
+    stop()
+    post()
+    out.postMessage('stop')
+  } else {
+    if (data === 'flush') size = 0
+    out.postMessage(data)
+  }
+}`
+
+let worker = null
+let audio = null // { element, context, stream, failed } once the sound is taken
+let sending = false
+let told = false
+let pausing
+
+/** How far the sound is behind the player, in seconds. */
+export const outputDelay = () => (sending ? DELAY : 0)
+
+/** Read the current song's sound, which has a track of its own. */
+function read() {
+  const track = audio.stream.getAudioTracks().at(-1)
+  if (!track || !sending) return
+  const { readable } = new MediaStreamTrackProcessor({ track, maxBufferSize: 2000 })
+  worker.postMessage({ stream: readable }, [readable])
+}
+
+function send(on) {
+  if (!audio || sending === on) return
+  sending = on
+  if (on) read()
+  else worker.postMessage('stop')
+}
+
+/** Use the sound device, or the browser's output. */
+async function route() {
+  if (!audio) return
+  const { context, element } = audio
+  const on = enabled.exclusive && !audio.failed
+  await context.setSinkId(on ? { type: 'none' } : '')
+  await context.resume()
+  send(on && !element.paused)
+}
+
+function hear({ data }) {
+  if (data.type === 'ahead') {
+    // Nothing is lost: the element waits too.
+    audio.context.suspend().then(() => setTimeout(() => audio.context.resume(), 60))
+  } else if (data.type === 'open') {
+    if (!data.alone && !told) {
+      told = true
+      say('Your sound device is in use, so Deezer shares it for now.', 6)
+    }
+  } else if (data.type === 'failed') {
+    audio.failed = true
+    say('Exclusive lossless could not use your sound device. Deezer plays normally.', 6)
+    route()
+  }
+}
+
+function start() {
+  const url = URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }))
+  worker = new Worker(url)
+  worker.onmessage = hear
+  const { port1, port2 } = new MessageChannel()
+  window.postMessage('verse-exclusive', location.origin, [port1])
+  worker.postMessage({ out: port2 }, [port2])
+}
+
+function take(element) {
+  if (audio || !enabled.exclusive) return
+  // Without a sink: opening the device here would keep it busy for a while.
+  const context = new AudioContext({ sinkId: { type: 'none' } })
+  // Lets the page read sound that comes from another site.
+  element.crossOrigin = 'anonymous'
+  context.createMediaElementSource(element).connect(context.destination)
+  const stream = element.captureStream()
+  audio = { element, context, stream }
+  stream.addEventListener('addtrack', read)
+
+  let ended = false
+  element.addEventListener('ended', () => {
+    ended = true
+    if (sending) worker.postMessage('ended')
+  })
+  const flush = () => {
+    if (!ended && sending) worker.postMessage('flush')
+    ended = false
+  }
+  element.addEventListener('seeking', flush)
+  element.addEventListener('emptied', flush)
+  element.addEventListener('playing', () => {
+    clearTimeout(pausing)
+    if (enabled.exclusive && !audio.failed) send(true)
+  })
+  element.addEventListener('pause', () => {
+    clearTimeout(pausing)
+    pausing = setTimeout(() => element.paused && send(false), PAUSE)
+  })
+  route()
+}
+
+// Deezer loads the next song in an element that never plays. The browser opens the
+// sound device for it all the same, unless it is muted, and that keeps it in use.
+const media = HTMLMediaElement.prototype
+const { load } = media
+function loadQuietly() {
+  if (!this.isConnected && !this.autoplay && !this.muted && this !== audio?.element) {
+    this.muted = true
+    this.addEventListener('play', () => (this.muted = false), { once: true })
+  }
+  return load.call(this)
+}
+
+mountModule('exclusive', () => {
+  if (!window.verseExclusive) return
+  media.load = loadQuietly
+  told = false
+  if (!worker) start()
+  if (audio) {
+    audio.failed = false
+    route()
+  } else withAudioElement(take)
+  return () => {
+    media.load = load
+    clearTimeout(pausing)
+    send(false)
+    // `enabled` changes before this runs.
+    route()
+  }
+})

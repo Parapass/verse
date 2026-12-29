@@ -16,6 +16,10 @@ export const COVER_URL = (picture) =>
 /** Where something about a song is kept in localStorage. */
 export const songKey = (name, id = track.id) => `verse.${name}.${id}`
 
+/** The path of Deezer's page, such as /us/album/1. The desktop app has it after a
+ *  #, and location.pathname never changes there. */
+export const pagePath = ({ hash, pathname } = location) => (hash.startsWith('#/') ? hash.slice(1) : pathname)
+
 // ------------------------------------------------------------------ events
 
 // track: another song      art: another cover      view: opened or closed

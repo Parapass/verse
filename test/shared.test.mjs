@@ -2,8 +2,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { lyricsVerdict } from '../shared/cache.js'
+import { creditedPeople } from '../shared/credits.js'
 import { bestLyrics, normalizeDeezer } from '../shared/deezer.js'
 import { bracketsAsBackground, prepare, unwrapPart } from '../shared/rows.js'
+import { DEFAULTS, lyricsStyle } from '../shared/settings.js'
 import { lookup as find, normalize } from '../shared/spicy.js'
 import { lineEnd, liveLines, wordStates } from '../shared/timing.js'
 import { createTranslations, withLrcRed } from '../shared/translations.js'
@@ -526,4 +528,30 @@ test('translations: one request per song, misses kept, failures not', async () =
   assert.equal(await dropped, null)
   assert.equal(known.has('QZABC2400004'), false)
   await late
+})
+
+test('duets: the second voice is away from the first', () => {
+  const side = (align) => lyricsStyle({ ...DEFAULTS, align }, { Inter: [] }).duet
+  assert.deepEqual(['Left', 'Center', 'Right'].map(side), ['right', 'right', 'left'])
+})
+
+test('credits: avatars, blank names, and no other pictures', () => {
+  const url = 'https://spicylyrics.org/uid/1'
+  const person = (more) => creditedPeople({ Uploader: { username: 'Ann', url, ...more } })[0]
+  const avatar = 'https://cdn.discordapp.com/avatars/12/ab34.webp'
+  const found = { role: 'Uploader', name: 'Ann', url, avatar: avatar + '?size=64' }
+  assert.deepEqual(person({ avatar: avatar + '?size=256' }), found)
+  for (const username of [undefined, '', ' ', '\u3164', '\u200b\u2800', '\u2060\u034f'])
+    assert.equal(person({ username }).name, '', JSON.stringify(username))
+  assert.equal(person({ username: ' 웃 ' }).name, ' 웃 ')
+  for (const other of [
+    undefined,
+    5,
+    'http' + avatar.slice(5),
+    'https://evil.com/avatars/12/ab34.webp',
+    avatar + '/../../../x',
+  ])
+    assert.equal(person({ avatar: other }).avatar, '', String(other))
+  assert.deepEqual(creditedPeople({ Maker: { username: 'x', url: 'https://evil.com/' } }), [])
+  assert.deepEqual(creditedPeople(undefined), [])
 })

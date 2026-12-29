@@ -8,34 +8,40 @@ export const MODULE_SPECS = {
   menu: ['Track menus', 'Right-click a track to open its menu at the mouse, sorted like Spotify’s.'],
   tweaks: ['Tweaks', 'Small fixes and extras. Choose which on the Tweaks page.'],
 }
-/** The Tweaks page. Each is a module too, on only while Tweaks is. */
-export const TWEAK_SPECS = {
-  details: ['Track details', 'Label, ISRC, UPC and release dates, from any track’s menu.'],
-  uploads: ['M4A uploads', 'Upload M4A files under My MP3s, and name files that lack an artist.'],
-  covers: [
-    'Covers for local songs',
-    'Add a cover to your own MP3s from their menu. New uploads keep the one in the file.',
+/** The Tweaks page: under each heading its switches, with the modules they turn on and
+ *  off. Those run only while Tweaks is on. */
+export const TWEAKS = {
+  Sound: [
+    [
+      ['exclusive'],
+      'Exclusive lossless',
+      'Unchanged sound, with your sound device to itself. Needs Lossless quality, full volume and normalization off.',
+    ],
   ],
-  releases: [
-    'Real release dates',
-    'Album pages and deluxe versions show their own release date, not the original one.',
+  Songs: [
+    [['details'], 'Track details', 'Label, ISRC, UPC and release dates, from any track’s menu.'],
+    [['rows'], 'Heart next to the time', 'Also hides the three dots while Track menus is on: right-click instead.'],
+    [['compact'], 'Compact tracklists', 'Lower rows without covers.'],
   ],
-  bell: [
-    'New releases right away',
-    'Checks for new music from artists you follow more often, and shows it in Deezer’s notifications.',
+  Releases: [
+    [['releases'], 'Real release dates', 'An album’s own release date, not the original one.'],
+    [['bell'], 'New releases right away', 'Checks for new music from artists you follow more often.'],
   ],
-  copyright: ['Copyright symbols', '© and ℗ before the copyright lines on album pages.'],
-  links: ['Direct share links', 'Share copies a deezer.com link instead of a short one.'],
-  rows: [
-    'Heart next to the time',
-    'Hides the three dots of songs too, while Track menus is on: right-click a song for its menu.',
+  'Your music and profile': [
+    [['uploads', 'covers'], 'Local songs', 'Upload M4A files, and add covers to your own songs.'],
+    [['profile'], 'Profile extras', 'Your plan and country on your profile, and a button to change your picture.'],
   ],
-  top: ['More top tracks', 'Artist pages show five top tracks instead of four, and up to ten with Show more.'],
-  compact: ['Compact tracklists', 'Lower rows without covers, to see more songs at once.'],
-  rail: ['Player scrollbar', 'The page’s scrollbar stops above the player.'],
+  Other: [
+    [
+      ['top', 'links', 'copyright', 'rail'],
+      'Small improvements',
+      'More top tracks on artist pages, direct share links, © and ℗ symbols, and a scrollbar that ends above the player.',
+    ],
+  ],
 }
+const TWEAK_IDS = new Set(Object.values(TWEAKS).flatMap((group) => group.flatMap(([ids]) => ids)))
 // Off until the user turns them on.
-const MODULES_OFF = new Set(['compact'])
+const MODULES_OFF = new Set(['compact', 'exclusive'])
 export function createModules(storage) {
   const key = 'verse.modules.v1'
   function readFlags() {
@@ -48,12 +54,12 @@ export function createModules(storage) {
   const saved = readFlags()
   /** Each switch as the user set it, and whether the module runs. */
   const switches = Object.fromEntries(
-    [...Object.keys(MODULE_SPECS), ...Object.keys(TWEAK_SPECS)].map((id) => [
+    [...Object.keys(MODULE_SPECS), ...TWEAK_IDS].map((id) => [
       id,
       typeof saved[id] === 'boolean' ? saved[id] : !MODULES_OFF.has(id),
     ]),
   )
-  const runs = (id) => switches[id] && (!Object.hasOwn(TWEAK_SPECS, id) || switches.tweaks)
+  const runs = (id) => switches[id] && (!TWEAK_IDS.has(id) || switches.tweaks)
   const state = Object.fromEntries(Object.keys(switches).map((id) => [id, runs(id)]))
   const handlers = new Map()
   const cleanup = new Map()
@@ -83,7 +89,7 @@ export function createModules(storage) {
       // Preserve local-only flags written by other editions in the same profile.
       storage.setItem(key, JSON.stringify({ ...readFlags(), [id]: enabled }))
       switches[id] = enabled
-      for (const each of id === 'tweaks' ? [id, ...Object.keys(TWEAK_SPECS)] : [id]) {
+      for (const each of id === 'tweaks' ? [id, ...TWEAK_IDS] : [id]) {
         if (state[each] === runs(each)) continue
         state[each] = runs(each)
         apply(each)

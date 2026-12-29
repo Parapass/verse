@@ -1,6 +1,7 @@
 // Numbers from mods, such as plays, beside the songs of any tracklist
 // (`verse.addTrackNumbers`, docs/MODS.md). Verse only draws them: what they are and
 // where they come from is up to the mod.
+import { pagePath } from './core/app.js'
 import { isLocal } from './local-songs.js'
 import { rowSongId } from './menus.js'
 
@@ -13,6 +14,9 @@ const MARK = 'data-verse-numbers'
 /** The part of a row, and of the header above it, that lays out the columns. */
 const COLUMNS = ':scope > :has(> [role=gridcell])'
 const HEADER = ':scope > :has(> [role=columnheader])'
+/** Pages without the column, which ask for nothing: search would use up what a
+ *  source allows, and My MP3s has no song with a number. */
+const WITHOUT = /\/(search|personal_song)\b/
 /** Songs asked for at once, at most. */
 const BATCH = 50
 
@@ -107,6 +111,7 @@ function write(element, text, short = text) {
 const joined = (texts) => texts.filter(Boolean).join(' · ')
 
 function update() {
+  const used = sources.size > 0 && !WITHOUT.test(pagePath())
   const rows = []
   for (const row of document.querySelectorAll('[role=row]')) {
     // The grey rows before a list has loaded get the column too, still empty.
@@ -116,15 +121,13 @@ function update() {
     if (place && (loading || id)) rows.push({ row, place, id })
   }
   // Ask first: what a source says right away is then in the first drawing.
-  const wanted = new Set(rows.map(({ id }) => id).filter((id) => id && !isLocal(id)))
+  const wanted = new Set(used ? rows.map(({ id }) => id).filter((id) => id && !isLocal(id)) : [])
   for (const source of sources) {
     const missing = [...wanted].filter((id) => !source.known.has(id))
     for (const id of missing) source.known.set(id, [''])
     while (missing.length) ask(source, missing.splice(0, BATCH)).catch(source.failed)
   }
   // The column is there from the start and stays, so that nothing moves later.
-  // Except on My MP3s, which has no song with a number.
-  const used = sources.size > 0 && !/\/personal_song\b/.test(location.pathname)
   const label = joined([...sources].map((source) => source.label))
   const lists = new Set()
   for (const { row, place, id } of rows) {

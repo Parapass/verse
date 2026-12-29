@@ -517,6 +517,14 @@ section:not([data-bg='Kawarp']) #warp,
   color: inherit;
   text-underline-offset: 2px;
 }
+.face {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-inline-end: 4px;
+  border-radius: var(--radius-full);
+  vertical-align: -4px;
+}
 #credits strong,
 #credits small {
   display: block;
@@ -616,8 +624,8 @@ section:not([data-bg='Kawarp']) #warp,
   transform: none;
 }
 #lines button.opposite {
-  text-align: right;
-  transform-origin: right center;
+  text-align: var(--duet);
+  transform-origin: var(--duet) center;
 }
 #lines button:focus:not(:focus-visible) {
   outline: none;
@@ -725,7 +733,7 @@ section:not([data-bg='Kawarp']) #warp,
   transform-origin: var(--align) center;
 }
 #lines .gap.opposite > span > span {
-  transform-origin: right center;
+  transform-origin: var(--duet) center;
 }
 #lines .gap.live > span > span {
   animation: verse-breathe 2.6s ease-in-out infinite;

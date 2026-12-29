@@ -22,6 +22,8 @@ const assets = [
   'app/wallet.py',
   'app/window.cjs',
   'app/verification.cjs',
+  'app/exclusive.cjs',
+  'app/exclusive-preload.cjs',
   'dist/spicy.cjs',
   'app/renderer.cjs',
   'app/providers.cjs',

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createModules as create } from '../src/core/module-flags.js'
+import { TWEAKS, createModules as create } from '../src/core/module-flags.js'
 test('module lifecycle, idempotence, persistence and independent flags', () => {
   let data = 'invalid',
     listeners = 0
@@ -108,4 +108,12 @@ test('Tweaks: each has a switch, and Tweaks is over them all', () => {
   assert.equal(starts, 4)
   assert.deepEqual(JSON.parse(data), { rail: true, links: false, tweaks: true })
   assert.equal(create(storage).state.links, false)
+})
+
+test('one switch can stand for several tweaks, and every tweak has one', () => {
+  const ids = Object.values(TWEAKS).flatMap((group) => group.flatMap(([each]) => each))
+  assert.equal(new Set(ids).size, ids.length)
+  const { state } = create({ getItem: () => '{"links":false}', setItem() {} })
+  assert.deepEqual([state.links, state.top, state.compact], [false, true, false])
+  for (const id of ids) assert.equal(typeof state[id], 'boolean')
 })

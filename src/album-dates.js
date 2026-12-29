@@ -1,14 +1,16 @@
 // The dates on album cards, such as Recently played on the home page, and on an
 // album page that Deezer opened with (module `releases`). Deezer sends those
 // inside the page itself, before Verse starts, so they are changed in place.
+import { pagePath } from './core/app.js'
 import { mountModule } from './core/modules.js'
 import { dayBeforeMonth, releasedOn, writeDate } from './release-dates.js'
 import { datesOf, learn } from './releases.js'
 
 const CARD = '[data-testid=album_thumbnail]'
 const AT_ONCE = 6
-// Lists on these pages have been corrected and sorted by releases.js.
-const SORTED = /\/(artist|album)\/\d+/
+// Lists on artist and album pages have been corrected and sorted by releases.js.
+// Search has many albums, too many to ask for each one's date.
+const WITHOUT_CARDS = /\/(artist|album)\/\d+|\/search\b/
 
 mountModule('releases', () => {
   /** What Deezer wrote and what is shown instead, by text node. */
@@ -34,9 +36,9 @@ mountModule('releases', () => {
     const add = (id, element) => {
       for (const node of textNodes(element)) if (writeDate(node.nodeValue, '2000-01-01')) found.push([id, node])
     }
-    const page = /\/album\/(\d+)/.exec(location.pathname)?.[1]
+    const page = /\/album\/(\d+)/.exec(pagePath())?.[1]
     if (page) for (const item of document.querySelectorAll('[data-testid=masthead] li')) add(page, item)
-    if (SORTED.test(location.pathname)) return found
+    if (WITHOUT_CARDS.test(pagePath())) return found
     for (const card of document.querySelectorAll(CARD)) {
       const id = /\/album\/(\d+)/.exec(card.querySelector('a[href*="/album/"]')?.getAttribute('href'))?.[1]
       // The date has a line of its own, unlike a title such as 7/11/21.

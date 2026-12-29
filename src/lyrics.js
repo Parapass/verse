@@ -1,6 +1,7 @@
 // Synced lyrics (module `lyrics`): which to show for the current song, and
 // the card they are shown in. shared/lyrics-view.js draws them.
 import { createLyricsCache, cachedLrcRed, lyricsDue, lyricsVerdict } from '../shared/cache.js'
+import { creditedPeople, drawPerson } from '../shared/credits.js'
 import { createLyricsView } from '../shared/lyrics-view.js'
 import { REDRAWS, SOURCE_NAMES, localLyrics } from '../shared/settings.js'
 import { createTranslations, withLrcRed } from '../shared/translations.js'
@@ -76,29 +77,17 @@ function renderCredits(data) {
 /** The source of the lyrics shown, again after a message took its place. */
 export const showSource = () => renderSource(lastLyrics || {})
 function renderSource({ source, credits, spotify, rows }) {
-  const footer = $('#source')
-  footer.title = ''
-  footer.replaceChildren()
-  if (source === 'local') {
-    footer.textContent = 'Local TTML'
-  } else if (source || (spotify && rows?.length)) {
-    footer.textContent = SOURCE_NAMES[source] || source || 'Unknown source'
-    footer.title = spotify ? `Spotify ID ${spotify} · Double-click to copy /get-ttml` : ''
-    for (const role of ['Uploader', 'Maker']) {
-      const person = credits?.[role]
-      if (!person?.url?.startsWith('https://spicylyrics.org/')) continue
-      const link = h('a', {
-        href: person.url,
-        target: '_blank',
-        rel: 'noopener noreferrer',
-        textContent: person.username,
-      })
-      footer.append(' · ' + role + ' ', link)
+  const isLocal = source === 'local'
+  const known = isLocal || source || (spotify && rows?.length)
+  for (const label of [$('#source'), $('#fullSource')]) {
+    label.title = spotify && known && !isLocal ? `Spotify ID ${spotify} · Double-click to copy /get-ttml` : ''
+    label.textContent = isLocal ? 'Local TTML' : known ? SOURCE_NAMES[source] || source || 'Unknown source' : ''
+    if (!known || isLocal) continue
+    for (const person of creditedPeople(credits)) {
+      const link = { href: person.url, target: '_blank', rel: 'noopener noreferrer' }
+      label.append(` · ${person.role} `, h('a', link, ...drawPerson(person)))
     }
   }
-  const header = $('#fullSource')
-  header.replaceChildren(...Array.from(footer.childNodes, (node) => node.cloneNode(true)))
-  header.title = footer.title
 }
 
 /** The Spotify ID became known for the lyrics that are on screen already. */

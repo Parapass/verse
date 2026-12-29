@@ -2,6 +2,8 @@
 // corrected for lossless audio after a seek.
 import { clamp } from '../shared/util.js'
 import { player, track } from './core/app.js'
+import { outputDelay } from './exclusive.js'
+import { noteChunk } from './stream-format.js'
 
 // When Deezer seeks into lossless audio it has not downloaded yet, it
 // labels the first FLAC frame it gets with the time asked for, not that
@@ -70,6 +72,11 @@ if (!SourceBuffer.prototype.verseAppend) {
   SourceBuffer.prototype.verseAppend = append
   SourceBuffer.prototype.appendBuffer = function (data) {
     try {
+      noteChunk(
+        this.verseSource,
+        this.verseMime || '',
+        ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : new Uint8Array(data),
+      )
       if (/flac/i.test(this.verseMime || '')) {
         const view = ArrayBuffer.isView(data)
           ? new DataView(data.buffer, data.byteOffset, data.byteLength)
@@ -94,6 +101,7 @@ if (!SourceBuffer.prototype.verseAppend) {
   MediaSource.prototype.addSourceBuffer = function (mime) {
     const buffer = addSourceBuffer.call(this, mime)
     buffer.verseMime = mime
+    buffer.verseSource = this
     return buffer
   }
 }
@@ -114,7 +122,7 @@ let clock = null
 export const resetClock = () => (clock = null)
 export function playbackTime(now) {
   const position = Number(player()?.getPosition?.() || 0)
-  const sample = position + shiftAt(position)
+  const sample = Math.max(0, position + shiftAt(position) - outputDelay())
   const playing = !!player()?.isPlaying?.()
   if (!clock || clock.id !== track.id || !playing || !clock.playing || now - clock.frame > 500) {
     clock = { id: track.id, sample, playing, frame: now, time: sample, rate: 1 }
