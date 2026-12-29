@@ -109,7 +109,7 @@ function fillSlider(input) {
   input.style.setProperty('--at', ((value - min) / (max - min)) * 100 + '%')
 }
 
-function settingControl(item) {
+export function settingControl(item) {
   const { key, type } = item
   const row = h('label', { textContent: item.label, dataset: { setting: key } })
   let input

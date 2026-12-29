@@ -8,8 +8,8 @@ import { addModule, mountModule } from './core/modules.js'
 import { root } from './core/shell.js'
 import { gateway, songById } from './core/gateway.js'
 import { modItems } from './menus.js'
-import { addTrackNumbers } from './track-numbers.js'
-import { PAGES, addModuleSwitch, note, renderSettings, settingsDialog } from './settings.js'
+import { addTrackNumbers, numberSettings, numbersLabel } from './track-numbers.js'
+import { PAGES, addModuleSwitch, note, renderSettings, settingControl, settingsDialog } from './settings.js'
 
 const API_VERSION = 1
 const EVENTS = ['track', 'view', 'lyrics', 'config']
@@ -166,5 +166,7 @@ PAGES.Modules.items.splice(1, 0, 'Community mods', (fields) => {
   )
   for (const [id, { file, name, description }] of mods)
     addModuleSwitch(fields, id, name, [description, file].filter(Boolean).join(' · '))
+  const places = numberSettings()
+  if (places.length) fields.append(note(`Show ${numbersLabel() || 'numbers'} in:`), ...places.map(settingControl))
   for (const { file, error } of broken) fields.append(note(`${file} could not be loaded: ${error}`))
 })

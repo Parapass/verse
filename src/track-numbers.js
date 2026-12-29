@@ -1,7 +1,8 @@
 // Numbers from mods, such as plays, beside the songs of any tracklist
 // (`verse.addTrackNumbers`, docs/MODS.md). Verse only draws them: what they are and
 // where they come from is up to the mod.
-import { pagePath } from './core/app.js'
+import { on, pagePath } from './core/app.js'
+import { config } from './core/config.js'
 import { isLocal } from './local-songs.js'
 import { rowSongId } from './menus.js'
 
@@ -17,6 +18,15 @@ const HEADER = ':scope > :has(> [role=columnheader])'
 /** Pages without the column, which ask for nothing: search would use up what a
  *  source allows, and My MP3s has no song with a number. */
 const WITHOUT = /\/(search|personal_song)\b/
+/** Where the user can have the column: [setting, name, the pages]. The first that fits counts. */
+const PLACES = [
+  ['numbersAlbums', 'Albums', /\/album\//],
+  ['numbersPlaylists', 'Playlists', /\/(playlist|smarttracklist)\//],
+  ['numbersLoved', 'Favorite songs', /\/loved\b/],
+  ['numbersArtists', 'Artist pages', /\/artist\//],
+  ['numbersOther', 'Other lists', /^/],
+]
+const isWanted = (path) => !WITHOUT.test(path) && config[PLACES.find(([, , pages]) => pages.test(path))[0]]
 /** Songs asked for at once, at most. */
 const BATCH = 50
 
@@ -111,7 +121,7 @@ function write(element, text, short = text) {
 const joined = (texts) => texts.filter(Boolean).join(' · ')
 
 function update() {
-  const used = sources.size > 0 && !WITHOUT.test(pagePath())
+  const used = sources.size > 0 && isWanted(pagePath())
   const rows = []
   for (const row of document.querySelectorAll('[role=row]')) {
     // The grey rows before a list has loaded get the column too, still empty.
@@ -128,7 +138,7 @@ function update() {
     while (missing.length) ask(source, missing.splice(0, BATCH)).catch(source.failed)
   }
   // The column is there from the start and stays, so that nothing moves later.
-  const label = joined([...sources].map((source) => source.label))
+  const label = numbersLabel()
   const lists = new Set()
   for (const { row, place, id } of rows) {
     lists.add(row.closest('[role=grid]') || row.parentElement)
@@ -159,6 +169,13 @@ const inList = ({ target, addedNodes }) =>
 const observer = new MutationObserver((changes) => {
   if (changes.some(inList)) update()
 })
+
+on('config', () => sources.size && update())
+
+/** What is above the column, or '' without one. */
+export const numbersLabel = () => joined([...sources].map((source) => source.label))
+/** Switches for where the column is, as settings; none while no mod has numbers. */
+export const numberSettings = () => (sources.size ? PLACES.map(([key, label]) => ({ key, type: 'toggle', label })) : [])
 
 /** `get(ids)` gives an object or Map from ID to number or text, or a promise of
  *  one. Each song is asked for once. `label` goes above the column. Returns a

@@ -15,6 +15,11 @@ export const DEFAULTS = {
   accent: 'Original',
   fps: 120,
   listening: 'All time',
+  numbersAlbums: true,
+  numbersPlaylists: true,
+  numbersLoved: true,
+  numbersArtists: true,
+  numbersOther: true,
 }
 const storedConfig = stored(STORAGE_CONFIG, {})
 export const config = { ...DEFAULTS, ...storedConfig }

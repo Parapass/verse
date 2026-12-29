@@ -17,7 +17,7 @@ fs.writeFileSync(path.join(folder, 'late.js'), "// @name Late\nverse.on('track',
 fs.writeFileSync(path.join(folder, 'syntax.js'), 'let x =')
 fs.writeFileSync(
   path.join(folder, 'numbers.js'),
-  'window.asked=[];verse.addTrackNumbers(async(ids)=>{asked.push(ids);return{88:1234567}})',
+  'window.asked=[];verse.addTrackNumbers(async(ids)=>{asked.push(ids);return{88:1234567}},"Plays")',
 )
 fs.writeFileSync(
   path.join(folder, 'state.js'),
@@ -109,8 +109,27 @@ app
       [await number(), await run('asked')],
       [(1234567).toLocaleString(), [['88'], ['99']]],
     )
+    // The desktop app has its page after a #.
+    const place = (name) => `${root}.querySelector('#fields [data-setting="numbers${name}"] input')`
+    const go = (page) => run(`location.hash='#/us/${page}';void 0`).then(() => reuse('88'))
+    const shown = (1234567).toLocaleString()
+    await go('playlist/1')
+    ok('in playlists', await number(), shown)
+    await run(place('Playlists') + '.click()')
+    ok('not in playlists when they are off', await number(), null)
+    await reuse('55')
+    ok('and nothing is asked for there', await run('asked.flat().includes("55")'), false)
+    for (const page of ['album/1', 'library/loved', 'artist/1', 'charts']) {
+      await go(page)
+      ok('still in ' + page, await number(), shown)
+    }
+    await go('playlist/1')
+    ok('gone again in the next playlist', await number(), null)
+    await run(place('Playlists') + '.click()')
+    ok('back when they are on', await number(), shown)
+    await run(`location.hash='';void 0`)
     await flip('numbers')
-    ok('gone when turned off', await number(), null)
+    ok('gone when turned off', [await number(), await run(`!!${place('Albums')}`)], [null, false])
 
     await flip('word-count')
     await run(`${root}.querySelector('#preview').click()`)
