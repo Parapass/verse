@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { merge, newStats, readHistory, record, statFacts, totals } from '../src/play-stats.js'
+import { RANGE_NAMES, merge, newStats, readHistory, readStats, record, statFacts, totals } from '../src/play-stats.js'
 
 const NOW = 1800000000000
 const MINUTE = 60000
@@ -67,4 +67,29 @@ test('listening: without a history it adds up all the same', () => {
     ['Tracks played', '1,000', since],
     ['Minutes listened', '2,000', since],
   ])
+})
+
+const DAY = 24 * HOUR
+const plays = (...days) => days.map((ago, i) => ({ id: String(i + 1), at: NOW - ago * DAY, seconds: 60 }))
+
+test('listening: each range has its own days', () => {
+  const stats = newStats(NOW)
+  merge(stats, plays(0, 6, 7, 13, 14, 27, 28, 181, 182, 364, 365), NOW + 1)
+  record(stats, { id: '99', start: NOW, seconds: 60 })
+  const counts = RANGE_NAMES.map((range) => totals(stats, range, NOW).plays)
+  assert.deepEqual(counts, [12, 11, 9, 7, 5, 3, 2])
+  assert.deepEqual(totals(readStats(JSON.stringify(stats)), 'Last 7 days', NOW), { plays: 3, seconds: 180 })
+  assert.deepEqual([readStats(null), readStats('x'), readStats('{}')], [null, null, null])
+})
+
+test('listening: totals from before there were days get them from the history, once', () => {
+  const old = JSON.stringify({ since: NOW - 20 * DAY, plays: 3, seconds: 100, until: NOW - 3 * DAY, open: [] })
+  const stats = readStats(old)
+  merge(stats, [], NOW)
+  assert.equal(stats.undated, true)
+  const history = plays(1, 3, 10, 20)
+  for (let i = 0; i < 2; i++) merge(stats, history, NOW)
+  assert.equal(stats.undated, undefined)
+  assert.deepEqual(totals(stats, 'Last 7 days', NOW), { plays: 2, seconds: 120 })
+  assert.deepEqual(totals(stats, 'All time', NOW), { plays: 4, seconds: 240 })
 })

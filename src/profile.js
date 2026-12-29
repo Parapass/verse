@@ -3,40 +3,18 @@
 // on its Account page only.
 import { h } from '../shared/util.js'
 import { accountFacts, pictureUpload, withPicture } from './account.js'
-import { pagePath } from './core/app.js'
-import { gateway } from './core/gateway.js'
-import { startListening } from './listening.js'
-import { statFacts } from './play-stats.js'
 import { icon } from './core/icons.js'
 import { mountModule } from './core/modules.js'
 import { say } from './core/notice.js'
+import { HEADER, factGrid, factList, findStore, watchProfile } from './own-profile.js'
 
-const HEADER = '#page_profile .profile-header-info'
 const COVER = '#page_profile [data-testid=user-cover]'
 /** What Deezer's picture address has for "no picture". */
 const NONE = 'd41d8cd98f00b204e9800998ecf8427e'
 const SIZE = 1000
-const RETRY = 3000
 
 const sheet = new CSSStyleSheet()
 sheet.replaceSync(`
-  .verse-account {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 12px 24px;
-    max-width: 560px;
-    margin-top: 16px;
-    font-size: 14px;
-    & dt {
-      color: var(--tempo-colors-text-neutral-secondary-default, #a19fa4);
-      font-size: 12px;
-    }
-    & dd {
-      margin: 0;
-      color: var(--tempo-colors-text-neutral-primary-default, #fff);
-      font-weight: 550;
-    }
-  }
   :has(> .verse-picture) {
     position: relative;
   }
@@ -88,15 +66,6 @@ async function square(file) {
   return canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 })
 }
 
-/** Deezer's store. It holds the account, and the top bar reads the picture from it. */
-function findStore(element) {
-  let fiber = element[Object.keys(element).find((key) => key.startsWith('__reactFiber'))]
-  for (; fiber; fiber = fiber.return) {
-    const store = fiber.memoizedProps?.store
-    if (store?.getState && store.dispatch) return store
-  }
-}
-
 async function upload(file, account) {
   let picture
   try {
@@ -116,33 +85,8 @@ async function upload(file, account) {
 
 mountModule('profile', () => {
   let stopped = false
-  /** Only for when Deezer's store isn't found. */
-  let asked = null
-  let timer
   /** The new picture, and what it took the place of, while Deezer's page still has that. */
   let changed = null
-
-  /** The account, or null while it is asked for. */
-  function accountOf(element) {
-    const user = findStore(element)?.getState().user
-    if (Number(user?.USER?.USER_ID) > 0 && user.SESSION_ID) return user
-    if (asked?.USER) return asked
-    if (!asked) {
-      asked = gateway('deezer.getUserData', {}).then(
-        (data) => {
-          asked = data
-          if (!stopped) sync()
-        },
-        () => {
-          timer = setTimeout(() => {
-            asked = null
-            if (!stopped) sync()
-          }, RETRY)
-        },
-      )
-    }
-    return null
-  }
 
   function showPicture() {
     for (const image of document.querySelectorAll(`img[src*="/images/user/${changed.old}/"]`)) {
@@ -164,7 +108,7 @@ mountModule('profile', () => {
       say('Uploading your picture…')
       try {
         const header = document.querySelector(HEADER)
-        const account = header && accountOf(header)
+        const account = header && profile.account(header)
         if (!account) throw Error('No account')
         changed = await upload(file, account)
         findStore(header)?.dispatch({ type: 'user/UPDATED_USER_PICTURE', picture: changed.next })
@@ -183,15 +127,7 @@ mountModule('profile', () => {
     for (const ours of document.querySelectorAll('.verse-account, .verse-picture')) ours.remove()
   }
 
-  function sync() {
-    const header = document.querySelector(HEADER)
-    if (!header) return
-    const account = accountOf(header)
-    if (!account) return
-    // The page goes from one profile to another without being made again.
-    const id = /\/profile\/(\d+)/.exec(pagePath())?.[1]
-    if (id !== String(account.USER.USER_ID)) return clear()
-
+  function show(header, account) {
     if (changed) showPicture()
     // Beside the cover, which would cut it off, being round.
     const place = document.querySelector(COVER)?.parentElement
@@ -202,32 +138,17 @@ mountModule('profile', () => {
       button.onclick = choose
       place.append(button)
     }
-    const list = header.querySelector('.verse-account')
-    const stats = listening.stats()
-    // Anew when there are other totals.
-    const version = stats ? JSON.stringify(statFacts(stats)) : ''
-    if (list?.dataset.stats !== version) {
-      const facts = [...accountFacts(account), ...(stats ? statFacts(stats) : [])].map(([label, value, title = '']) =>
-        h('div', { title }, h('dt', { textContent: label }), h('dd', { textContent: value })),
-      )
-      const next = h('dl', { class: 'verse-account', title: 'Only you can see this' }, ...facts)
-      next.dataset.stats = version
-      if (list) list.replaceWith(next)
-      else header.append(next)
-    }
+    if (header.querySelector('.verse-account')) return
+    // Before the listening time.
+    factGrid(header).prepend(factList('verse-account', accountFacts(account)))
   }
 
-  const listening = startListening(() => stopped || sync())
-  const observer = new MutationObserver(sync)
-  observer.observe(document.body, { childList: true, subtree: true })
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
-  sync()
+  const profile = watchProfile(show, clear)
 
   return () => {
     stopped = true
-    clearTimeout(timer)
-    listening.stop()
-    observer.disconnect()
+    profile.stop()
     clear()
     document.adoptedStyleSheets = document.adoptedStyleSheets.filter((other) => other !== sheet)
   }

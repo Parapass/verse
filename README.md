@@ -23,7 +23,8 @@ Verse adds synced lyrics, a Now Playing sidebar and other improvements to the De
 | Real release dates      | Shows an album's own release date, not the original one                       |
 | New releases right away | Checks for new music from artists you follow more often                       |
 | Local songs             | Uploads M4A files, and adds covers to your songs on this device               |
-| Profile extras          | Shows your plan, country and listening totals, and changes your picture       |
+| Profile extras          | Shows your plan and country on your profile, and changes your picture         |
+| Listening time          | Shows tracks and minutes on your profile, for all time or a shorter period    |
 | Small improvements      | More top tracks, direct share links, © and ℗ symbols, and a shorter scrollbar |
 
 ## Install

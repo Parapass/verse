@@ -1,9 +1,12 @@
-// Times what is played here and keeps the totals of play-stats.js for the
-// profile, on this device only.
+// Listening time (tweak `listening`): times what is played here, keeps the totals of
+// play-stats.js on this device only, and shows them on the user's own profile.
 import { withAudioElement } from './audio-element.js'
 import { currentSong, on, track } from './core/app.js'
+import { config } from './core/config.js'
 import { gateway } from './core/gateway.js'
-import { merge, newStats, readHistory, record } from './play-stats.js'
+import { mountModule } from './core/modules.js'
+import { factGrid, factList, watchProfile } from './own-profile.js'
+import { merge, newStats, readHistory, readStats, record, statFacts } from './play-stats.js'
 
 const PAGE = 1000
 const MAX_PAGES = 20
@@ -11,9 +14,9 @@ const FIRST_SYNC = 20000
 const SYNC_EVERY = 3 * 3600000
 const SAVE_EVERY = 30000
 
-/** `changed` runs when there are new totals. Returns { stats, stop }: `stats()` is
- *  null until the account is known. */
-export function startListening(changed) {
+/** `changed` runs when there are new totals. Returns { stats, stop }: `stats(user)` has
+ *  the saved totals of that account at once, without asking Deezer. */
+function startListening(changed) {
   let stopped = false
   let key = ''
   let stats = null
@@ -53,14 +56,11 @@ export function startListening(changed) {
     play.seconds = Math.round((play.seconds + passed) * 1000) / 1000
   }
 
-  async function open() {
-    const { USER } = await gateway('deezer.getUserData', {})
-    if (stopped || !(Number(USER?.USER_ID) > 0)) return
-    key = 'verse.listening.' + USER.USER_ID
-    try {
-      stats = JSON.parse(localStorage.getItem(key))
-    } catch {}
-    if (!Array.isArray(stats?.open)) stats = newStats(Date.now())
+  /** Load what was saved for this account. */
+  function open(user) {
+    if (stats || stopped || !(Number(user) > 0)) return
+    key = 'verse.listening.' + user
+    stats = readStats(localStorage.getItem(key)) || newStats(Date.now())
     if (play) record(stats, play)
   }
 
@@ -70,8 +70,9 @@ export function startListening(changed) {
       const { data = [], total } = await gateway('user.getSongsHistory', { nb: PAGE, start: page * PAGE })
       songs = songs.concat(data)
       const known = readHistory(songs, Date.now())
+      if (!known.length || !data.length || songs.length >= total) return known
       // Older ones have been counted.
-      if (!known.length || !data.length || songs.length >= total || known.at(-1).at <= stats.until) return known
+      if (!stats.undated && known.at(-1).at <= stats.until) return known
     }
     return readHistory(songs, Date.now())
   }
@@ -80,7 +81,7 @@ export function startListening(changed) {
     if (syncing || stopped) return
     syncing = true
     try {
-      if (!stats) await open()
+      if (!stats) open((await gateway('deezer.getUserData', {})).USER?.USER_ID)
       if (stats) changed()
       const found = stats ? await history() : []
       if (stopped || !stats) return
@@ -100,8 +101,10 @@ export function startListening(changed) {
   const timers = [setTimeout(sync, FIRST_SYNC), setInterval(sync, SYNC_EVERY), setInterval(save, SAVE_EVERY)]
 
   return {
-    stats: () => stats,
-    sync,
+    stats(user) {
+      open(user)
+      return stats
+    },
     stop() {
       save()
       stopped = true
@@ -111,3 +114,32 @@ export function startListening(changed) {
     },
   }
 }
+
+mountModule('listening', () => {
+  function clear() {
+    for (const ours of document.querySelectorAll('.verse-listening')) ours.remove()
+  }
+
+  function show(header, account) {
+    const facts = statFacts(listening.stats(account.USER.USER_ID), config.listening)
+    // Only when there is something new, as this runs again for every change of the page.
+    const version = JSON.stringify(facts)
+    const old = header.querySelector('.verse-listening')
+    if (old?.dataset.version === version) return
+    const list = factList('verse-listening', facts)
+    list.dataset.version = version
+    if (old) old.replaceWith(list)
+    else factGrid(header).append(list)
+  }
+
+  const listening = startListening(() => profile.sync())
+  const profile = watchProfile(show, clear)
+  const off = on('config', () => profile.sync())
+
+  return () => {
+    off()
+    profile.stop()
+    listening.stop()
+    clear()
+  }
+})

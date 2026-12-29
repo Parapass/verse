@@ -29,10 +29,11 @@ export const TWEAKS = {
   ],
   'Your music and profile': [
     [['uploads', 'covers'], 'Local songs', 'Upload M4A files, and add covers to your own songs.'],
+    [['profile'], 'Profile extras', 'Your plan and country on your profile, and a button to change your picture.'],
     [
-      ['profile'],
-      'Profile extras',
-      'Your plan, country and listening totals on your profile, and a button to change your picture.',
+      ['listening'],
+      'Listening time',
+      'Tracks played and minutes listened on your profile, for all time or the last days.',
     ],
   ],
   Other: [

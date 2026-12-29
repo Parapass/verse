@@ -5,6 +5,7 @@ import { config, resetConfig, saveConfig } from './core/config.js'
 import { MODULE_SPECS, TWEAKS } from './core/module-flags.js'
 import { enabled, setModule } from './core/modules.js'
 import { $, closeOnBackdrop, root } from './core/shell.js'
+import { RANGE_NAMES } from './play-stats.js'
 
 export const settingsDialog = $('#prefs')
 closeOnBackdrop(settingsDialog)
@@ -62,7 +63,11 @@ function renderTweaks(fields) {
     // Only where app/exclusive.cjs works.
     const shown = group.filter(([ids]) => ids[0] !== 'exclusive' || window.verseExclusive)
     if (shown.length) fields.append(h('h3', { textContent: heading }))
-    for (const [ids, label, description] of shown) addModuleSwitch(fields, ids, label, description)
+    for (const [ids, label, description] of shown) {
+      addModuleSwitch(fields, ids, label, description)
+      if (ids[0] === 'listening' && enabled.listening)
+        fields.append(settingControl({ key: 'listening', type: 'choice', label: 'Show', options: RANGE_NAMES }))
+    }
   }
 }
 
