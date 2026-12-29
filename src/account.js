@@ -11,24 +11,15 @@ const day = (date) => {
   if (!(time > 0)) return ''
   return new Date(time).toLocaleDateString('en', { dateStyle: 'medium', timeZone: 'UTC' })
 }
-const QUALITIES = [
-  ['lossless', 'Lossless'],
-  ['high', '320 kbps'],
-  ['standard', '128 kbps'],
-]
 
 /** [label, value] pairs. Leaves out what Deezer doesn't tell. */
 export function accountFacts(data) {
   const { USER = {}, OFFER_NAME: plan } = data || {}
   const options = USER.OPTIONS || {}
-  const quality = QUALITIES.find(([name]) => options.web_sound_quality?.[name])
-  const devices = Number(USER.DEVICES_COUNT)
   return [
     ['Plan', plan === 'free' ? 'Deezer Free' : plan],
     ['Subscription country', country(options.license_country)],
     ['Recommendations from', country(USER.RECOMMENDATION_COUNTRY)],
-    ['Best quality', quality?.[1]],
-    ['Devices', devices > 0 ? String(devices) : ''],
     ['Member since', day(USER.INSCRIPTION_DATE)],
   ].filter(([, value]) => typeof value === 'string' && value)
 }

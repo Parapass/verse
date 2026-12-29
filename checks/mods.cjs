@@ -132,12 +132,12 @@ app
     ok('storage, and a copy of the track', await run('window.state'), [1, 'Song', 1])
 
     await flip('throws')
-    assert.match(await text('throws'), /Stopped working: on purpose/)
+    assert.doesNotMatch(await text('throws'), /on purpose/)
     ok('a throwing mod is undone', await sheets(), before)
     await flip('late')
     await run(`window.song={...song,SNG_ID:3,SNG_TITLE:'Next'};void 0`)
     await sleep(800)
-    assert.match(await text('late'), /Stopped working: later/)
+    assert.doesNotMatch(await text('late'), /later/)
     ok('Verse goes on when a mod throws', await run(`${root}.querySelector('article h2').textContent`), 'Next')
 
     await open()

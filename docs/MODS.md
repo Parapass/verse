@@ -86,4 +86,4 @@ Listeners, menu items and styles added through `verse` disappear by themselves w
 
 ### Errors
 
-A mod that throws while starting is undone. The error is shown under its name in settings, and in full in the page's console. An error in a listener is shown too, and Verse carries on.
+A mod that throws while starting is undone. The error is in the page's console. So is an error in a listener, and Verse carries on.

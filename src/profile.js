@@ -5,6 +5,8 @@ import { h } from '../shared/util.js'
 import { accountFacts, pictureUpload, withPicture } from './account.js'
 import { pagePath } from './core/app.js'
 import { gateway } from './core/gateway.js'
+import { startListening } from './listening.js'
+import { statFacts } from './play-stats.js'
 import { icon } from './core/icons.js'
 import { mountModule } from './core/modules.js'
 import { say } from './core/notice.js'
@@ -200,14 +202,22 @@ mountModule('profile', () => {
       button.onclick = choose
       place.append(button)
     }
-    if (!header.querySelector('.verse-account')) {
-      const facts = accountFacts(account).map(([label, value]) =>
-        h('div', {}, h('dt', { textContent: label }), h('dd', { textContent: value })),
+    const list = header.querySelector('.verse-account')
+    const stats = listening.stats()
+    // Anew when there are other totals.
+    const version = stats ? JSON.stringify(statFacts(stats)) : ''
+    if (list?.dataset.stats !== version) {
+      const facts = [...accountFacts(account), ...(stats ? statFacts(stats) : [])].map(([label, value, title = '']) =>
+        h('div', { title }, h('dt', { textContent: label }), h('dd', { textContent: value })),
       )
-      header.append(h('dl', { class: 'verse-account', title: 'Only you can see this' }, ...facts))
+      const next = h('dl', { class: 'verse-account', title: 'Only you can see this' }, ...facts)
+      next.dataset.stats = version
+      if (list) list.replaceWith(next)
+      else header.append(next)
     }
   }
 
+  const listening = startListening(() => stopped || sync())
   const observer = new MutationObserver(sync)
   observer.observe(document.body, { childList: true, subtree: true })
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
@@ -216,6 +226,7 @@ mountModule('profile', () => {
   return () => {
     stopped = true
     clearTimeout(timer)
+    listening.stop()
     observer.disconnect()
     clear()
     document.adoptedStyleSheets = document.adoptedStyleSheets.filter((other) => other !== sheet)

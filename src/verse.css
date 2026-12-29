@@ -449,7 +449,7 @@ main {
 .lyrics #preview,
 section:not([data-bg='Artwork']) #wash,
 section:not([data-bg='Kawarp']) #warp,
-.side[data-cover='false'] img {
+.side[data-cover='false'] article img {
   display: none;
 }
 .lyrics[data-artwork='false'] article {
@@ -500,7 +500,7 @@ section:not([data-bg='Kawarp']) #warp,
 }
 #heading {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
 }
 #source,
@@ -521,9 +521,9 @@ section:not([data-bg='Kawarp']) #warp,
   display: inline-block;
   width: 16px;
   height: 16px;
-  margin-inline-end: 4px;
+  margin-inline: 3px 4px;
   border-radius: var(--radius-full);
-  vertical-align: -4px;
+  vertical-align: -5px;
 }
 #credits strong,
 #credits small {
@@ -781,19 +781,30 @@ section:not([data-bg='Kawarp']) #warp,
   letter-spacing: normal;
 }
 
-/* Spicy Lyrics' check, over the lyrics. The SDK puts its box, always 300 by 65
-   pixels, over the empty space. */
+/* Spicy Lyrics' check, in place of the lyrics, or under those that are there.
+   The SDK puts its box, always 300 by 65 pixels, over the empty space. */
+#card:has(> #verify:not([hidden])) {
+  display: flex;
+  flex-direction: column;
+}
+#verify:not([hidden]) ~ #lines {
+  flex: 1;
+  min-height: 0;
+}
+#verify:not([hidden]) ~ #lines.plain {
+  display: none;
+}
 #verify {
-  position: absolute;
-  inset: auto 0 0;
-  z-index: 2;
+  order: 1;
   display: grid;
+  place-content: center;
   justify-items: center;
   gap: 10px;
-  padding: 12px 0;
-  background: var(--surface);
-  border-radius: var(--radius-s);
+  padding-top: 8px;
   text-align: center;
+}
+#verify:has(~ #lines.plain) {
+  flex: 1;
 }
 #verify[hidden] {
   display: none;

@@ -67,7 +67,7 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
-.side img {
+.side article img {
   max-height: 45vh;
   border-radius: 5px;
   background: none;
@@ -86,7 +86,7 @@
   opacity: 0.72;
 }
 
-.lyrics img {
+.lyrics article img {
   border-radius: 3%;
   background: #29292c;
   box-shadow: 0 15px 45px #0004;
@@ -118,7 +118,9 @@
   padding-bottom: 6px;
 }
 .side #preview {
-  padding: 0;
+  /* Room around the word when hovered, without moving it. */
+  margin: -4px -8px;
+  padding: 4px 8px;
   border-radius: 9px;
   font: inherit;
   font-size: 14px;
@@ -136,6 +138,9 @@
   font: inherit;
   font-size: 11px;
   line-height: 1.35;
+}
+#verify {
+  color: #ffffffba;
 }
 .side #lines {
   font-size: clamp(18px, calc(var(--size) * 0.54), 30px);

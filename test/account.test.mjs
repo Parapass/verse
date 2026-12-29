@@ -9,16 +9,13 @@ test('account facts: only what Deezer tells, by name', () => {
     USER: {
       INSCRIPTION_DATE: '2019-04-07',
       RECOMMENDATION_COUNTRY: 'GB',
-      DEVICES_COUNT: 2,
-      OPTIONS: { license_country: 'TR', web_sound_quality: { standard: true, high: true, lossless: false } },
+      OPTIONS: { license_country: 'TR' },
     },
   }
   assert.deepEqual(Object.fromEntries(accountFacts(data)), {
     Plan: 'Deezer Premium',
     'Subscription country': 'Türkiye',
     'Recommendations from': 'United Kingdom',
-    'Best quality': '320 kbps',
-    Devices: '2',
     'Member since': 'Apr 7, 2019',
   })
   assert.deepEqual(accountFacts({ OFFER_NAME: 'free', USER: { INSCRIPTION_DATE: '0000-00-00' } }), [

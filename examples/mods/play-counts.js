@@ -1,5 +1,5 @@
 // @name Play counts
-// @description Shows Spotify stream totals from public charts and album pages. No Spotify app or sign-in.
+// @description Shows Spotify stream totals. No Spotify app or sign-in. Support can break at any time.
 
 // Optional overrides by Deezer track ID. These always take priority.
 const PLAYS = {

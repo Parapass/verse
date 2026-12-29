@@ -243,7 +243,15 @@ const receiveLyrics = (id, data) => {
 const verify = $('#verify')
 showChallengesIn(
   () => (verify.lastChild.offsetWidth ? verify.lastChild : null),
-  (needed) => (verify.hidden = !needed),
+  (needed) => {
+    verify.hidden = !needed
+    // In a low window the sidebar ends above it, and the SDK's box would not.
+    if (needed) verify.scrollIntoView({ block: 'nearest' })
+    // Deezer's, shown while that took its time, wait for the click as well.
+    if (!needed || !lastLyrics?.early || !pendingId) return
+    checking = null
+    render({ message: 'Checking Spicy Lyrics…' })
+  },
 )
 
 mountModule('lyrics', () => {

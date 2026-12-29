@@ -4,7 +4,7 @@
 import { h } from '../shared/util.js'
 import { on, player, track, view } from './core/app.js'
 import { config } from './core/config.js'
-import { addModule, enabled, mountModule } from './core/modules.js'
+import { addModule, mountModule } from './core/modules.js'
 import { root } from './core/shell.js'
 import { gateway, songById } from './core/gateway.js'
 import { modItems } from './menus.js'
@@ -14,7 +14,7 @@ import { PAGES, addModuleSwitch, note, renderSettings, settingsDialog } from './
 const API_VERSION = 1
 const EVENTS = ['track', 'view', 'lyrics', 'config']
 
-/** By module id: { file, name, description, error }. */
+/** By module id: { file, name, description }. */
 const mods = new Map()
 /** Files that could not be read as a mod: { file, error }. */
 const broken = []
@@ -26,8 +26,6 @@ function createApi(id) {
   const undo = []
   const report = (error) => {
     console.error(`Verse mod ${mods.get(id).file}:`, error)
-    mods.get(id).error = String(error?.message || error)
-    if (settingsDialog.open) renderSettings()
   }
   /** A mod's function that cannot break Verse when it throws. */
   const guard =
@@ -137,11 +135,10 @@ const plainRow = ({ at, end, text, words, translation, bg }) => ({
 window.verseLoadMod = ({ file, name, description }, run) => {
   const id = 'mod:' + file.replace(/\.js$/, '')
   if (mods.has(id)) return
-  mods.set(id, { file, name: name || file, description: description || '', error: '' })
+  mods.set(id, { file, name: name || file, description: description || '' })
   addModule(id)
   mountModule(id, () => {
     const mod = createApi(id)
-    mods.get(id).error = ''
     try {
       run(mod.api)
     } catch (error) {
@@ -167,9 +164,7 @@ PAGES.Modules.items.splice(1, 0, 'Community mods', (fields) => {
       'Made by other people, not by Verse. A mod you turn on can do anything you can do on Deezer, including reading your account. Only use ones you trust.',
     ),
   )
-  for (const [id, { file, name, description, error }] of mods) {
-    const failed = error && enabled[id] ? 'Stopped working: ' + error : ''
-    addModuleSwitch(fields, id, name, failed || [description, file].filter(Boolean).join(' · '))
-  }
+  for (const [id, { file, name, description }] of mods)
+    addModuleSwitch(fields, id, name, [description, file].filter(Boolean).join(' · '))
   for (const { file, error } of broken) fields.append(note(`${file} could not be loaded: ${error}`))
 })

@@ -3,6 +3,7 @@
 import { DEEZER_QUERY, askOnce, bestLyrics, normalizeDeezer } from '../shared/deezer.js'
 import { lookup } from '../shared/spicy.js'
 import { CLIENT_ID } from '../shared/translations.js'
+import { createGate, sleep } from './gate.js'
 
 // ------------------------------------------------------------ Spicy Lyrics
 
@@ -65,6 +66,15 @@ async function askServer(track) {
 // listening, in a frame of its own. The client holds the result, so it is kept.
 let activeClient = null
 let challenge = { container: null, onChallenge() {} }
+const gate = createGate()
+function onChallenge(shown) {
+  gate.set(shown)
+  challenge.onChallenge(shown)
+}
+/** An answer may take this long, without the time that the box is there. */
+const PATIENCE = 45000
+/** Longer than the box is ever left alone, as the SDK counts that time. */
+const SDK_PATIENCE = 24 * 3600000
 /** Where the SDK shows its box when that check needs a click: `container`
  *  returns an element, or null for the corner of the page, and `onChallenge`
  *  is called with whether the box is there. */
@@ -73,7 +83,7 @@ export const showChallengesIn = (container, onChallenge) => (challenge = { conta
 export function dropClient() {
   activeClient?.api.destroy?.()
   activeClient = null
-  challenge.onChallenge(false)
+  onChallenge(false)
 }
 
 async function askSpicy(track, isCurrent) {
@@ -85,31 +95,37 @@ async function askSpicy(track, isCurrent) {
     const message = 'Add your Spicy Lyrics client key under Lyrics, or import TTML under This song.'
     return { unkeyed: true, message }
   }
+  // Songs skipped while the box is there are not looked up after the click.
+  await gate.passed()
+  if (!isCurrent()) return {}
   try {
     if (!activeClient) {
       const { createClient } = await import('https://cdn.spicylyrics.org/sdk.js')
       if (!isCurrent()) return {}
       activeClient ??= {
         key,
-        api: createClient({ key, challengeContainer: challenge.container, onChallenge: challenge.onChallenge }),
+        api: createClient({
+          key,
+          challengeContainer: challenge.container,
+          onChallenge,
+          timeoutMs: SDK_PATIENCE,
+          // The lyrics are on a dark background in either of Deezer's themes.
+          theme: 'dark',
+        }),
       }
     }
     const client = activeClient
     client.failed = true
-    let timer
-    try {
-      const data = await Promise.race([
-        lookup(track, client.api, MESSAGES),
-        new Promise((_, reject) => {
-          timer = setTimeout(() => reject(Error('Timeout')), 45000)
-        }),
-      ])
-      client.failed = !!data.failed
-      if (client === activeClient && FATAL.includes(String(data.problem))) dropClient()
-      return data
-    } finally {
-      clearTimeout(timer)
+    const ask = (method) => (what) => {
+      if (!isCurrent()) throw Object.assign(Error('Song changed'), { code: 'stale' })
+      return client.api[method](what)
     }
+    const api = { search: ask('search'), getLyrics: ask('getLyrics') }
+    const data = await gate.within(lookup(track, api, MESSAGES), PATIENCE)
+    client.failed = !!data.failed
+    client.verified ||= !data.failed
+    if (client === activeClient && FATAL.includes(String(data.problem))) dropClient()
+    return data
   } catch {
     return { failed: true, message: '' }
   }
@@ -176,11 +192,23 @@ export const sharedDeezerLyrics = askOnce(deezerLyrics)
 // After Deezer had to stand in for a failing Spicy Lyrics, that is left alone
 // until this Date.now(), unless asked by hand (Retry).
 let spicyPaused = 0
+/** Deezer's lyrics show when Spicy Lyrics takes longer than this. The first time
+ *  it checks who is listening, which can end in the box. */
+const EARLY = 4000
+const EARLY_FIRST = 10000
 /** The best lyrics for `track`; `early` may get Deezer's before that. */
 export async function fetchLyrics(track, isCurrent = () => true, early = () => {}) {
   const paused = !track.fresh && Date.now() < spicyPaused
   const spicy = paused ? Promise.resolve({ failed: true, message: '' }) : askSpicy(track, isCurrent)
-  const data = await bestLyrics(() => sharedDeezerLyrics(String(track.id)), spicy, early)
+  const own = async () => {
+    if (gate.shown()) {
+      // Then Spicy Lyrics has the same time again.
+      await Promise.race([spicy, gate.passed().then(() => sleep(EARLY))])
+    }
+    return isCurrent() ? sharedDeezerLyrics(String(track.id)) : null
+  }
+  const known = activeClient?.verified || !validKey(clientKey())
+  const data = await bestLyrics(own, spicy, early, known ? EARLY : EARLY_FIRST)
   if (!paused && data.partial && data.source === 'deezer') spicyPaused = Date.now() + 60000
   return data
 }
