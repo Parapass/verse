@@ -1,8 +1,10 @@
 // The Lyrics page, and the buttons above the lyrics that import and refetch them.
 import { lyricsSettings, range, savedLyricsControls } from '../shared/settings.js'
+import { SOURCES, allSources, isSourceOn } from '../shared/sources.js'
 import { parseTTML } from '../shared/ttml.js'
 import { clamp, h } from '../shared/util.js'
-import { setSongOffset, songKey, songOffset, track } from './core/app.js'
+import { emit, setSongOffset, songKey, songOffset, track } from './core/app.js'
+import { config, saveConfig } from './core/config.js'
 import { $, root } from './core/shell.js'
 import { FONTS } from './customization.js'
 import { clientKey, hasLibraryKey, hasServerKey, removeClientKey, saveClientKey, validKey } from './lookup.js'
@@ -11,7 +13,44 @@ import { PAGES, note, renderSettings, settingRow } from './settings.js'
 
 const button = (textContent, onclick) => h('button', { type: 'button', textContent, onclick })
 
+/** Each source of lyrics: where it comes in the order, and whether it is used. */
+function renderSourceOrder(fields) {
+  fields.append(
+    note('Verse shows the lyrics of the first one that has the song. Translations have their own switches.'),
+  )
+  const order = allSources(config)
+  const change = (focus) => {
+    saveConfig()
+    emit('config', 'sources')
+    renderSettings()
+    root.querySelector(`#fields [data-source="${focus}"]:enabled`)?.focus()
+  }
+  for (const [i, kind] of order.entries()) {
+    const [label, about] = SOURCES[kind]
+    const move = (by, sign, name) => {
+      const node = button(sign, () => {
+        const next = order.filter((each) => each !== kind)
+        next.splice(i + by, 0, kind)
+        config.sources = next.join()
+        change(kind + sign)
+      })
+      node.dataset.source = kind + sign
+      node.ariaLabel = node.title = `Move ${label} ${name}`
+      node.disabled = !order[i + by]
+      return node
+    }
+    const input = h('input', { type: 'checkbox', checked: isSourceOn(config, kind), 'aria-label': 'Use ' + label })
+    input.dataset.source = kind
+    input.onchange = () => {
+      config.sourcesOff = order.filter((each) => (each === kind ? !input.checked : !isSourceOn(config, each))).join()
+      change(kind)
+    }
+    fields.append(settingRow(`${i + 1}. ${label}`, about, move(-1, '↑', 'up'), move(1, '↓', 'down'), input))
+  }
+}
+
 function renderSources(fields) {
+  renderSourceOrder(fields)
   if (hasServerKey() && !clientKey()) {
     fields.append(settingRow('Spicy Lyrics key', 'Your server key, from KWallet. It never reaches this page.'))
   } else {
@@ -125,7 +164,19 @@ function renderSongSettings(fields) {
   fields.append(settingRow('Song offset', 'Higher shows the lyrics earlier.', controls))
 
   const key = songKey('ttml', id)
-  if (!localStorage.getItem(key)) return
+  if (!localStorage.getItem(key)) {
+    const prefer = h('select', { 'aria-label': 'Preferred source' })
+    prefer.add(new Option('Same as below', ''))
+    for (const [kind, [label]] of Object.entries(SOURCES)) prefer.add(new Option(label, kind))
+    prefer.value = localStorage.getItem(songKey('source', id)) || ''
+    prefer.onchange = () => {
+      if (prefer.value) localStorage.setItem(songKey('source', id), prefer.value)
+      else localStorage.removeItem(songKey('source', id))
+      if (track.id === id) loadLyrics()
+    }
+    fields.append(settingRow('Preferred source', 'Tried first for this song, even if it is off below.', prefer))
+    return
+  }
   const remove = button('Remove', () => {
     localStorage.removeItem(key)
     loadLyrics()

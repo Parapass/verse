@@ -16,6 +16,6 @@ Saved lyrics from Spicy Lyrics are deleted from your device 30 days after they w
 
 ## Deezer and lrc.red
 
-Deezer's own lyrics are asked for as a signed-out visitor, with the song's ID and your language. Translations from lrc.red are asked for with the song's ISRC. Both see your IP address, like any website.
+Deezer's own lyrics are asked for as a signed-out visitor, with the song's ID and your language. Translations and Apple Music's lyrics from lrc.red are asked for with the song's ISRC. Both see your IP address, like any website.
 
 Verse isn't directed at children.

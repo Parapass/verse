@@ -1,5 +1,6 @@
 // Deezer's own synced lyrics, for when Spicy Lyrics has none or fails. How they
 // are fetched differs: desktop asks from the page, Android from the app.
+import { chooseLyrics } from './sources.js'
 import { addTranslations } from './translations.js'
 
 /** Asks for one song's lyrics, by Deezer's GraphQL API. The translation is in
@@ -67,34 +68,6 @@ export function askOnce(ask, keep = 60000) {
 }
 
 /** The best lyrics there are: from Spicy Lyrics (`spicy`, a promise), or else
- *  Deezer's, which `ask` gets (null when Deezer could not be asked). Spicy
- *  failing never keeps Deezer's away, and when it takes longer than `wait`,
- *  `early` gets Deezer's to show meanwhile. What stands in for a failed answer
- *  is `partial`, so that it isn't kept (see cache.js). Deezer's keep the Spotify
- *  ID that Spicy Lyrics found. */
-export async function bestLyrics(ask, spicy, early, wait = 4000) {
-  let asked = null
-  const deezer = () => (asked ??= ask().catch(() => null))
-  let answered = false
-  const timer = setTimeout(async () => {
-    const own = await deezer()
-    // A copy, since drawing changes rows.
-    if (!answered && own?.rows.length) early({ ...JSON.parse(JSON.stringify(own)), partial: true, early: true })
-  }, wait)
-  const data = await spicy
-  answered = true
-  clearTimeout(timer)
-  if (data.rows?.length || !(data.missing || data.unkeyed || data.failed)) return data
-  const own = await deezer()
-  if (own?.rows.length)
-    return {
-      ...own,
-      ...(data.spotify !== undefined && { spotify: data.spotify }),
-      ...(data.unkeyed && { unkeyed: true }),
-      ...(data.failed && { partial: true }),
-    }
-  if (data.unkeyed || (data.failed && data.message)) return data
-  if (!own) return { ...data, message: 'Can’t load lyrics right now. Check your connection, then retry.' }
-  const message = data.failed ? 'No synced lyrics found for this song.' : 'No synced lyrics on Spicy Lyrics or Deezer.'
-  return { ...data, message }
-}
+ *  Deezer's, which `ask` gets (null when Deezer could not be asked). */
+export const bestLyrics = (ask, spicy, early, wait) =>
+  chooseLyrics({ order: ['spicy', 'apple', 'deezer'], spicy: () => spicy, deezer: ask, early, wait })

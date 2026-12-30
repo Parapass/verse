@@ -90,7 +90,7 @@ function respond(request) {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers })
     asked.push('lrc.red')
     client = request.headers.get('x-client-id')
-    return new Response('', { status: 404, headers })
+    return new Response(answers.red || '', { status: answers.red ? 200 : 404, headers })
   }
 
   if (pathname !== '/') return json({})
@@ -290,6 +290,60 @@ async function main() {
   const both = await open(true, ISRC)
   step('Deezer, translated', both.shown, 'From DeezerTraduit')
   step('asked once', both.asked.filter((who) => who === 'deezer').length, 1)
+
+  // The order of the sources, and turning them off.
+  await clear()
+  answers.translation = null
+  answers.text = 'By the community'
+  answers.red =
+    '<tt xmlns="http://www.w3.org/ns/ttml"><body><div><p begin="1.0" end="9.0">From Apple</p></div></body></tt>'
+  const order = (sources, sourcesOff = '') =>
+    run(`localStorage.setItem('verse.cfg', ${JSON.stringify(JSON.stringify({ version: 2, sources, sourcesOff }))})`)
+  const shows = async (name, text) => step(name, (await open(true, ISRC)).shown, text)
+  const credited = 'From AppleLyrics from lrc.red'
+  await shows('Spicy first', 'By the community')
+  await order('deezer,spicy,apple')
+  await shows('Deezer first replaces what was saved', 'From Deezer')
+  step('kept', (await open(true, ISRC)).asked, [])
+  await order('apple,deezer,spicy')
+  await shows('Apple first', credited)
+  await order('spicy,apple,deezer', 'spicy')
+  step('Spicy off: still the saved one of Apple', (await open(true, ISRC)).shown, credited)
+  await order('spicy,apple,deezer', 'spicy,apple')
+  await shows('only Deezer', 'From Deezer')
+  await order('spicy,apple,deezer', 'spicy,apple,deezer')
+  await shows('all off', 'All lyrics sources are off. Turn one on in Verse settings, under LyricsRetry')
+  await order('spicy,apple,deezer', 'apple')
+  await run(`localStorage.setItem('verse.source.1', 'apple')`)
+  await shows('one song prefers Apple, which is off', credited)
+  await run(`localStorage.removeItem('verse.source.1')`)
+  await shows('and no more', 'By the community')
+
+  // By the controls in the settings.
+  await order('spicy,apple,deezer')
+  await open(true, ISRC)
+  const control = async (code) => {
+    await run(`(() => {
+      const root = document.querySelector('#verse-root').shadowRoot
+      if (!root.querySelector('#prefs').open) root.querySelector('#settings').click()
+      const get = (name) => root.querySelector('#fields [data-source="' + name + '"]')
+      const choose = (value) => {
+        const select = root.querySelector('#fields select[aria-label="Preferred source"]')
+        select.value = value
+        select.dispatchEvent(new Event('change'))
+      }
+      ${code}
+    })()`)
+    await new Promise((resolve) => setTimeout(resolve, 900))
+    return run(`document.querySelector('#verse-root').shadowRoot.querySelector('#lines').textContent`)
+  }
+  step('Deezer up once: no change', await control(`get('deezer↑').click()`), 'By the community')
+  step('and to the top', await control(`get('deezer↑').click()`), 'From Deezer')
+  step('Deezer off', await control(`get('deezer').click()`), 'By the community')
+  step('this song: Apple', await control(`choose('apple')`), credited)
+  step('this song: as the others', await control(`choose('')`), 'By the community')
+  await order('spicy,apple,deezer')
+  answers.red = ''
 
   // No lyrics anywhere.
   await clear()

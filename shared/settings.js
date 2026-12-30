@@ -29,6 +29,9 @@ export const DEFAULTS = {
   version: 2,
   smooth: true,
   delay: 5,
+  // See sources.js.
+  sources: 'spicy,apple,deezer',
+  sourcesOff: '',
 }
 
 /** The Lyrics page. A string starts a group. `verb` is how a line is chosen. */

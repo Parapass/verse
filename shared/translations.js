@@ -126,12 +126,24 @@ export function withLrcRed(data, found, { translations = true, deezerTranslation
   const rows = want ? addTranslations(data.rows, found) : data.rows
   const writers = data.writers?.length ? data.writers : found.writers || []
   const lrcRed =
-    want && !found.deezer && translated(rows)
+    data.lrcRed ||
+    (want && !found.deezer && translated(rows)
       ? 'Translation'
       : writers.length && !data.writers?.length
         ? 'Songwriters'
-        : undefined
+        : undefined)
   return { ...data, rows, writers, lrcRed }
+}
+
+/** lrc.red's answer { status, text } as lyrics of their own (sources.js), without
+ *  rows when it has none. Syncs that a model made are not Apple's. */
+export function lrcRedLyrics({ status, text }, parse = parseTTML) {
+  if (status !== 200 && status !== 404) throw Error('HTTP ' + status)
+  if (status === 404 || /<tt\b[^>]*\bbyModel="true"/.test(text)) return { rows: [] }
+  const found = parse(text)
+  // One in another language is only used if Deezer has none: see find() below.
+  const rows = found.map((row) => (found.foreign ? { ...row, translation: '' } : row))
+  return { rows, writers: found.writers || [], source: 'apple_music', lrcRed: 'Lyrics' }
 }
 
 /** Finds translations by ISRC. `load(isrc)` asks lrc.red and resolves to

@@ -32,6 +32,7 @@ function clean(query) {
     isrc: text(query?.isrc),
     duration: Number(query?.duration) || 0,
   }
+  if (Array.isArray(query?.wanted)) track.wanted = query.wanted.filter((kind) => kind === 'spicy' || kind === 'apple')
   return track.title && track.artist && Number.isSafeInteger(query.id) ? track : null
 }
 
@@ -51,7 +52,7 @@ async function lyrics(track, fetcher = fetch, read = keyring) {
     search: (params) => api('tracks/search?' + new URLSearchParams(params)),
     getLyrics: (id) => api('lyrics/' + encodeURIComponent(id)),
   }
-  return lookup(track, client, MESSAGES)
+  return lookup(track, client, MESSAGES, track.wanted)
 }
 
 /** Answer the page until it goes away. `run` runs a script on deezer.com only. */

@@ -5,6 +5,7 @@ Verse for Deezer Desktop and Verse for Android both use the files here, so a fix
 | File                                       |                                                          |
 | ------------------------------------------ | -------------------------------------------------------- |
 | `spicy.js`, `deezer.js`, `translations.js` | Finding lyrics. Each app passes in how it makes requests |
+| `sources.js`                               | Which source of lyrics goes first, and which are off     |
 | `cache.js`                                 | Lyrics kept on the device                                |
 | `ttml.js`, `rows.js`, `timing.js`          | Reading lyrics, tidying lines, and what is lit up when   |
 | `lyrics-view.js`                           | The lyrics on screen                                     |

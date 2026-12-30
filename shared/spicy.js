@@ -1,4 +1,5 @@
 // Spicy Lyrics: finding a song there, and its lyrics as Verse rows.
+import { sourceKind } from './sources.js'
 import { finite } from './util.js'
 
 const MAX_LOOKUPS = 5
@@ -69,12 +70,14 @@ const notFound = (error) =>
 
 /** Search by title, artist and duration, then try up to five candidate IDs
  *  (exact matches, their recording variants, the Deezer ISRC). Community
- *  syncs win immediately; otherwise prefer Apple Music, then anything.
+ *  syncs win immediately; otherwise prefer Apple Music, then anything. `wanted`
+ *  can turn that round or leave one out (sources.js); without any, only the
+ *  song's Spotify ID is looked for.
  *  `client` has search(params) and getLyrics(id), which throw errors with a
  *  `status` or `code`. Only those in `messages` are worth telling the user,
  *  and only when Deezer has no lyrics either (bestLyrics). Without a sync the
  *  answer still has the song's Spotify ID as `spotify`, '' when not found. */
-export async function lookup(track, client, messages = {}) {
+export async function lookup(track, client, messages = {}, wanted = ['spicy', 'apple']) {
   let spotify
   try {
     const params = { title: track.title, artist: track.artist }
@@ -94,6 +97,9 @@ export async function lookup(track, client, messages = {}) {
     const sameIsrc = results.find((result) => hasIsrc && result.ids?.isrc === isrc)
     spotify = spotifyId(ids[0], sameIsrc?.id) || ''
     if (hasIsrc && (!match || match.ids?.isrc !== isrc)) ids.splice(1, 0, isrc)
+    if (!wanted.length) return { missing: true, message: '', spotify }
+    /** Lower is better. Apple Music goes before others of its kind. */
+    const rank = (data) => 2 * wanted.indexOf(sourceKind(data)) + !['spicy_lyrics', 'apple_music'].includes(data.source)
     let fallback
     for (const id of ids.slice(0, MAX_LOOKUPS)) {
       let body
@@ -109,8 +115,9 @@ export async function lookup(track, client, messages = {}) {
       const data = normalize(body)
       data.spotify = spotifyId(data.spotify, id)
       if (!data.rows.length) continue
-      if (body.source === 'spicy_lyrics') return data
-      if (!fallback || (fallback.source !== 'apple_music' && data.source === 'apple_music')) fallback = data
+      if (!wanted.includes(sourceKind(data))) continue
+      if (rank(data) === 0) return data
+      if (!fallback || rank(data) < rank(fallback)) fallback = data
     }
     if (fallback) return fallback
     const message = !ids.length ? 'No exact track match on Spicy Lyrics.' : 'No sync found on Spicy Lyrics.'

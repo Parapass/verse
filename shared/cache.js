@@ -1,8 +1,11 @@
+import { allSources, sourceKind } from './sources.js'
+
 // Synced lyrics kept on this device, so that a song heard again asks nobody.
 // After two weeks the saved lyrics still show at once, while Verse looks for
 // a new or better sync in the background. Lives in IndexedDB, apart from the
-// settings. Entries: { id, at, got, used, isrc, data, red }, where `at` is the last
-// check, `got` when the lyrics were last received, `data` the lyrics as looked up and `red` the translations found, once
+// settings. Entries: { id, at, got, used, isrc, data, order, red }, where `at` is the last
+// check, `got` when the lyrics were last received, `data` the lyrics as looked up, `order`
+// the sources wanted then and `red` the translations found, once
 // there is an answer: { rows, writers }, or null when there are none. `redFrom`
 // tells who was asked for them (TRANSLATORS).
 export const LYRICS_AGE = 14 * 86400000
@@ -44,8 +47,11 @@ export function cachedLrcRed({ red, redFrom }, useDeezer = true) {
 
 /** Is it time to look for a better sync? Lyrics found without a Spicy Lyrics
  *  key are looked up again as soon as there is one, and so are Deezer's from
- *  before their Spotify ID was kept. */
-export function lyricsDue(entry, hasKey, now = Date.now()) {
+ *  before their Spotify ID was kept. So are lyrics found when the user wanted
+ *  the sources in another order (`order`), unless the first is what they are from. */
+export function lyricsDue(entry, hasKey, now = Date.now(), order = null) {
+  const found = entry.order ?? allSources({}).join()
+  if (order && found !== order.join() && sourceKind(entry.data) !== order[0]) return true
   const { unkeyed, source, spotify } = entry.data
   const incomplete = unkeyed || (source === 'deezer' && spotify === undefined)
   return !(now - entry.at < LYRICS_AGE && now >= entry.at - 86400000) || !!(incomplete && hasKey)
@@ -53,11 +59,13 @@ export function lyricsDue(entry, hasKey, now = Date.now()) {
 
 /** What to do with `data`, just looked up, given the `saved` lyrics:
  *  'replace' them, 'keep' them as checked, or 'ignore' a failed lookup. */
-export function lyricsVerdict(saved, data) {
+export function lyricsVerdict(saved, data, order = allSources({})) {
   if (data.partial) return saved ? 'ignore' : ''
   if (!data.rows?.length) return data.missing ? 'keep' : 'ignore'
-  // Deezer only stands in; it does not replace a sync from Spicy Lyrics.
-  if (saved && data.source === 'deezer' && saved.source !== 'deezer') return data.unkeyed ? 'ignore' : 'keep'
+  // Deezer only stands in for what goes before it.
+  const rank = (lyrics) => order.indexOf(sourceKind(lyrics))
+  if (saved && data.source === 'deezer' && saved.source !== 'deezer' && rank(saved) < rank(data))
+    return data.unkeyed ? 'ignore' : 'keep'
   return 'replace'
 }
 
@@ -170,11 +178,20 @@ export function createLyricsCache(idb = globalThis.indexedDB, name = 'verse-lyri
         return entry
       }),
     /** Keep `data` as the lookup returned it, before it is drawn. Leaving
-     *  out `red` keeps the answer there is. */
-    put(id, isrc, data, red) {
+     *  out `red` keeps the answer there is. `order` is that of the sources. */
+    put(id, isrc, data, red, order) {
       if (!id || !data.rows?.length || data.partial) return Promise.resolve(null)
       const now = Date.now()
-      const entry = plainLyrics({ id, at: now, got: now, used: now, isrc, data, ...(red !== undefined && kept(red)) })
+      const entry = plainLyrics({
+        id,
+        at: now,
+        got: now,
+        used: now,
+        isrc,
+        data,
+        order: order?.join(),
+        ...(red !== undefined && kept(red)),
+      })
       return queue(async () => {
         const saved = red === undefined ? await read(id) : null
         if (saved && saved.isrc === isrc && saved.red !== undefined) {

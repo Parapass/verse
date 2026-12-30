@@ -1,8 +1,10 @@
 // Asks for a song's lyrics from the page: Spicy Lyrics through its SDK, Deezer
 // as a signed-out visitor.
-import { DEEZER_QUERY, askOnce, bestLyrics, normalizeDeezer } from '../shared/deezer.js'
+import { DEEZER_QUERY, askOnce, normalizeDeezer } from '../shared/deezer.js'
+import { DEFAULTS } from '../shared/settings.js'
+import { chooseLyrics, sourcesFor } from '../shared/sources.js'
 import { lookup } from '../shared/spicy.js'
-import { CLIENT_ID } from '../shared/translations.js'
+import { CLIENT_ID, lrcRedLyrics } from '../shared/translations.js'
 import { createGate, sleep } from './gate.js'
 
 // ------------------------------------------------------------ Spicy Lyrics
@@ -47,7 +49,7 @@ globalThis.verseSpicyReceive = (id, data) => {
   waiting.get(id)?.(data)
   waiting.delete(id)
 }
-async function askServer(track) {
+async function askServer(track, wanted) {
   // Retry also finds a key that was saved since.
   if (!track.fresh) await serverKnown
   if (!globalThis.verseSpicyServer || !(serverKey || track.fresh)) return { unkeyed: true }
@@ -55,7 +57,7 @@ async function askServer(track) {
   const { title, artist, isrc, duration } = track
   const data = await new Promise((resolve) => {
     waiting.set(id, resolve)
-    queue.push({ id, title, artist, isrc: String(isrc || ''), duration })
+    queue.push({ id, title, artist, isrc: String(isrc || ''), duration, wanted })
     setTimeout(() => globalThis.verseSpicyReceive(id, { failed: true, message: '' }), 100000)
   })
   if (!data.failed) serverKey = !data.unkeyed
@@ -86,11 +88,11 @@ export function dropClient() {
   onChallenge(false)
 }
 
-async function askSpicy(track, isCurrent) {
+async function askSpicy(track, isCurrent, wanted) {
   const key = clientKey()
   if (activeClient && (activeClient.key !== key || (track.fresh && activeClient.failed))) dropClient()
   if (!validKey(key)) {
-    const data = await askServer(track)
+    const data = await askServer(track, wanted)
     if (!data.unkeyed) return data
     const message =
       'Add your Spicy Lyrics client key under Lyrics, or import TTML with the arrow above the full lyrics.'
@@ -122,7 +124,7 @@ async function askSpicy(track, isCurrent) {
       return client.api[method](what)
     }
     const api = { search: ask('search'), getLyrics: ask('getLyrics') }
-    const data = await gate.within(lookup(track, api, MESSAGES), PATIENCE)
+    const data = await gate.within(lookup(track, api, MESSAGES, wanted), PATIENCE)
     client.failed = !!data.failed
     client.verified ||= !data.failed
     if (client === activeClient && FATAL.includes(String(data.problem))) dropClient()
@@ -188,37 +190,71 @@ async function askDeezer(id, fetcher) {
 /** The same, for whoever wants them. */
 export const sharedDeezerLyrics = askOnce(deezerLyrics)
 
-// -------------------------------------------------------------------- both
+// ----------------------------------------------------------------- lrc.red
 
-// After Deezer had to stand in for a failing Spicy Lyrics, that is left alone
-// until this Date.now(), unless asked by hand (Retry).
-let spicyPaused = 0
-/** Deezer's lyrics show when Spicy Lyrics takes longer than this. The first time
- *  it checks who is listening, which can end in the box. */
-const EARLY = 4000
-const EARLY_FIRST = 10000
-/** The best lyrics for `track`; `early` may get Deezer's before that. */
-export async function fetchLyrics(track, isCurrent = () => true, early = () => {}) {
-  const paused = !track.fresh && Date.now() < spicyPaused
-  const spicy = paused ? Promise.resolve({ failed: true, message: '' }) : askSpicy(track, isCurrent)
-  const own = async () => {
-    if (gate.shown()) {
-      // Then Spicy Lyrics has the same time again.
-      await Promise.race([spicy, gate.passed().then(() => sleep(EARLY))])
-    }
-    return isCurrent() ? sharedDeezerLyrics(String(track.id)) : null
+/** lrc.red's TTML for an ISRC (shared/translations.js), asked for once a minute, as
+ *  it may be wanted for the lyrics as well as for their translation. */
+const redAnswers = new Map()
+export function fetchLrcRed(isrc) {
+  if (!redAnswers.has(isrc)) {
+    const answer = askLrcRed(isrc)
+    const drop = () => redAnswers.get(isrc) === answer && redAnswers.delete(isrc)
+    redAnswers.set(isrc, answer)
+    answer.then(() => setTimeout(drop, 60000).unref?.(), drop)
   }
-  const known = activeClient?.verified || !validKey(clientKey())
-  const data = await bestLyrics(own, spicy, early, known ? EARLY : EARLY_FIRST)
-  if (!paused && data.partial && data.source === 'deezer') spicyPaused = Date.now() + 60000
-  return data
+  return redAnswers.get(isrc)
 }
-
-/** lrc.red's TTML for an ISRC (shared/translations.js). */
-export async function fetchLrcRed(isrc) {
+async function askLrcRed(isrc) {
   // A page cannot set its User-Agent, so lrc.red takes this instead.
   const headers = { 'X-Client-ID': CLIENT_ID }
   const options = { credentials: 'omit', headers, signal: AbortSignal.timeout(12000) }
   const response = await fetch(`https://lrc.red/s/${isrc}.ttml`, options)
   return { status: response.status, text: response.status === 200 ? await response.text() : '' }
+}
+async function appleLyrics(track) {
+  const isrc = String(track.isrc || '').toUpperCase()
+  return /^[A-Z0-9]{12}$/.test(isrc) ? lrcRedLyrics(await fetchLrcRed(isrc)) : { rows: [] }
+}
+
+// --------------------------------------------------------------------- all
+
+// After others had to stand in for a failing Spicy Lyrics, that is left alone
+// until this Date.now(), unless asked by hand (Refetch).
+let spicyPaused = 0
+/** Deezer's lyrics show when Spicy Lyrics takes longer than this. The first time
+ *  it checks who is listening, which can end in the box. */
+const EARLY = 4000
+const EARLY_FIRST = 10000
+/** The lyrics for `track` from the first source in `track.order` (sources.js) that
+ *  has them; `early` may get some to show before that. */
+export async function fetchLyrics(track, isCurrent = () => true, early = () => {}) {
+  const order = track.order || sourcesFor(DEFAULTS)
+  const paused = !track.fresh && Date.now() < spicyPaused
+  const known = activeClient?.verified || !validKey(clientKey())
+  let failed = false
+  let asking = null
+  const spicy = (wanted) => {
+    asking = paused ? Promise.resolve({ failed: true, message: '' }) : askSpicy(track, isCurrent, wanted)
+    if (wanted.length) asking.then((answer) => (failed = !!answer.failed))
+    return asking
+  }
+  const deezer = async () => {
+    if (order[0] !== 'deezer' && gate.shown()) {
+      // Then Spicy Lyrics has the same time again.
+      await Promise.race([asking, gate.passed().then(() => sleep(EARLY))])
+    }
+    return isCurrent() ? sharedDeezerLyrics(String(track.id)) : null
+  }
+  const data = await chooseLyrics({
+    order,
+    spicy,
+    apple: () => (isCurrent() ? appleLyrics(track) : null),
+    deezer,
+    early,
+    wait: known ? EARLY : EARLY_FIRST,
+    // Only for its ID, nobody should have to click the box.
+    findId: !!known,
+  })
+  if (!paused && failed && data.rows?.length) spicyPaused = Date.now() + 60000
+  return data
 }

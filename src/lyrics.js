@@ -4,6 +4,7 @@ import { createLyricsCache, cachedLrcRed, lyricsDue, lyricsVerdict } from '../sh
 import { creditedPeople, drawPerson } from '../shared/credits.js'
 import { createLyricsView } from '../shared/lyrics-view.js'
 import { REDRAWS, SOURCE_NAMES, localLyrics } from '../shared/settings.js'
+import { sourceKind, sourcesFor } from '../shared/sources.js'
 import { createTranslations, withLrcRed } from '../shared/translations.js'
 import { clamp, h, stored } from '../shared/util.js'
 import { playbackTime, resetClock, shiftAt } from './clock.js'
@@ -128,6 +129,13 @@ let pendingId = ''
 let useDeezer = config.deezerTranslations
 const lyricsCache = createLyricsCache(undefined, undefined, () => useDeezer)
 const translations = createTranslations(fetchLrcRed, async (id) => (useDeezer ? sharedDeezerLyrics(id) : { rows: [] }))
+/** The sources to use for the current song, best first. */
+const sources = () => sourcesFor(config, localStorage.getItem(songKey('source')))
+/** Those that the lyrics being looked up may come from. */
+let order = []
+/** The setting that the lyrics at hand were chosen with. */
+const sourceSettings = () => config.sources + '/' + config.sourcesOff
+let usedSources = sourceSettings()
 /** The saved lyrics on screen while a newer sync is looked for. */
 let checking = null
 
@@ -150,23 +158,26 @@ export function loadLyrics(fresh = false) {
   if (local) return render(local)
   const { art, artists, ...query } = track
   const isrc = songIsrc(query.id)
+  order = sources()
+  const spicy = order.some((kind) => kind !== 'deezer')
+  const looking = { message: order[0] === 'spicy' ? 'Checking Spicy Lyrics…' : 'Looking for lyrics…' }
   const ask = () => {
-    lyricsRequest = { ...query, fresh }
+    lyricsRequest = { ...query, fresh, order }
     translations.ask(isrc, String(query.id))
   }
   pendingId = query.id
   if (fresh) {
     translations.forget(isrc)
     ask()
-    return render({ message: 'Checking Spicy Lyrics…' })
+    return render(looking)
   }
   lyricsCache.get(String(query.id)).then((saved) => {
     if (load !== generation || !enabled.lyrics) return
-    if (!saved) {
+    if (!saved || !order.includes(sourceKind(saved.data))) {
       ask()
-      return render({ message: 'Checking Spicy Lyrics…' })
+      return render(looking)
     }
-    const due = lyricsDue(saved, validKey(clientKey()) || hasServerKey())
+    const due = lyricsDue(saved, spicy && (validKey(clientKey()) || hasServerKey()), Date.now(), order)
     if (due) checking = { source: saved.data.source, text: JSON.stringify(saved.data.rows) }
     else pendingId = ''
     const red = cachedLrcRed(saved, useDeezer)
@@ -219,7 +230,7 @@ const takeLyrics = () => {
 const receiveLyrics = (id, data) => {
   if (!enabled.lyrics || id !== pendingId || id !== track.id) return
   if (data.early) {
-    // Deezer's, while Spicy Lyrics takes its time. Its answer still comes.
+    // While Spicy Lyrics takes its time. Its answer still comes.
     if (checking) return
     checking = { source: data.source, text: JSON.stringify(data.rows) }
     return showWithLrcRed(id, data)
@@ -228,9 +239,9 @@ const receiveLyrics = (id, data) => {
   const saved = checking
   checking = null
   const isrc = songIsrc(id)
-  const verdict = lyricsVerdict(saved, data)
-  if (verdict === 'replace') lyricsCache.put(String(id), isrc, data)
-  else if (verdict === 'keep' && saved) lyricsCache.update(String(id), { at: Date.now() })
+  const verdict = lyricsVerdict(saved, data, order)
+  if (verdict === 'replace') lyricsCache.put(String(id), isrc, data, undefined, order)
+  else if (verdict === 'keep' && saved) lyricsCache.update(String(id), { at: Date.now(), order: order.join() })
   if (isrc && (saved || translations.has(isrc))) translations.ask(isrc, String(id)).then(() => saveLrcRed(id, isrc))
   // The saved lyrics stay on screen unless there is something new.
   if (saved && (verdict !== 'replace' || (saved.source === data.source && JSON.stringify(data.rows) === saved.text))) {
@@ -250,7 +261,7 @@ showChallengesIn(
     // In a low window the sidebar ends above it, and the SDK's box would not.
     if (needed) verify.scrollIntoView({ block: 'nearest' })
     // Deezer's, shown while that took its time, wait for the click as well.
-    if (!needed || !lastLyrics?.early || !pendingId) return
+    if (!needed || !lastLyrics?.early || lastLyrics.sure || !pendingId) return
     checking = null
     render({ message: 'Checking Spicy Lyrics…' })
   },
@@ -315,6 +326,10 @@ on('config', (key) => {
   if (useDeezer !== config.deezerTranslations) {
     useDeezer = config.deezerTranslations
     translations.clear()
+    return loadLyrics()
+  }
+  if (usedSources !== sourceSettings()) {
+    usedSources = sourceSettings()
     return loadLyrics()
   }
   if (REDRAWS.includes(key) && lastLyrics?.rows) render(lastLyrics, true)
