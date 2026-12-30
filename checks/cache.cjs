@@ -201,7 +201,7 @@ async function main() {
   await age(16)
   step('30 days: deleted', await open(), { shown: 'From Deezer', asked: ['spicy', 'deezer'] })
 
-  // By hand, from the settings.
+  // By hand, above the lyrics and from the settings.
   await clear()
   answers.text = 'Old sync'
   await open()
@@ -221,7 +221,30 @@ async function main() {
     const shown = await run(`document.querySelector('#verse-root').shadowRoot.querySelector('#lines').textContent`)
     return { shown, asked: [...asked] }
   }
-  step('Refetch lyrics', await press('This song', 'Refetch lyrics'), { shown: 'New sync', asked: ['spicy'] })
+  step(
+    'the song offset is on the Lyrics page, without import and refetch',
+    await run(`(() => {
+      const root = document.querySelector('#verse-root').shadowRoot
+      root.querySelector('#settings').click()
+      const texts = (all) => [...root.querySelectorAll(all)].map((e) => e.textContent)
+      const found = [
+        !!root.querySelector('#fields .offset'),
+        texts('#fields button').some((text) => /import|refetch/i.test(text)),
+        texts('#prefs nav button').includes('This song'),
+      ]
+      root.querySelector('#prefs').close()
+      return found
+    })()`),
+    [true, false, false],
+  )
+  const refetch = async () => {
+    asked.length = 0
+    await run(`document.querySelector('#verse-root').shadowRoot.querySelector('#refetch').click()`)
+    await new Promise((resolve) => setTimeout(resolve, 1200))
+    const shown = await run(`document.querySelector('#verse-root').shadowRoot.querySelector('#lines').textContent`)
+    return { shown, asked: [...asked] }
+  }
+  step('Refetch lyrics', await refetch(), { shown: 'New sync', asked: ['spicy'] })
   step('the new ones are kept', await open(), { shown: 'New sync', asked: [] })
   answers.text = 'Newest sync'
   const all = 'Delete all saved lyrics'

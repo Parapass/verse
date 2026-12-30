@@ -92,7 +92,8 @@ async function askSpicy(track, isCurrent) {
   if (!validKey(key)) {
     const data = await askServer(track)
     if (!data.unkeyed) return data
-    const message = 'Add your Spicy Lyrics client key under Lyrics, or import TTML under This song.'
+    const message =
+      'Add your Spicy Lyrics client key under Lyrics, or import TTML with the arrow above the full lyrics.'
     return { unkeyed: true, message }
   }
   // Songs skipped while the box is there are not looked up after the click.

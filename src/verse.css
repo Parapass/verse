@@ -396,6 +396,26 @@ section header {
 .lyrics header b {
   visibility: hidden;
 }
+/* Import TTML, with Refetch lyrics sliding out beside it. */
+#sync {
+  display: flex;
+  flex: none;
+}
+#sync #refetch {
+  width: 0;
+  padding-inline: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    width 0.2s ease,
+    margin 0.2s ease,
+    opacity 0.2s ease;
+}
+#sync:is(:hover, :has(:focus-visible)) #refetch {
+  width: 36px;
+  margin-right: 4px;
+  opacity: 1;
+}
 /* Playing-from link: looks like the title, underlines on hover. */
 #from {
   display: block;
@@ -460,7 +480,7 @@ section:not([data-bg='Kawarp']) #warp,
   padding-inline: clamp(6%, calc(50% - 460px), 28%);
 }
 .lyrics :is(#heading, #credits),
-.side :is(#fullSource, #import, #settings, #close),
+.side :is(#fullSource, #sync, #settings, #close),
 #credits:empty {
   display: none;
 }
@@ -1114,6 +1134,9 @@ section:not([data-bg='Kawarp']) #warp,
   font: var(--small-strong);
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+#upload .button {
+  margin-top: 8px;
 }
 #uploadNames {
   width: min(460px, calc(92vw / var(--zoom)));

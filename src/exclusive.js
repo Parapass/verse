@@ -105,6 +105,17 @@ async function route() {
   send(on && !element.paused)
 }
 
+/** What "View details" shows for the apps that exclusive.cjs found. */
+function usersText(users) {
+  if (!users) return 'Verse could not find out which apps are using your sound device.'
+  if (!users.length) return 'No other app is using your sound device any more.'
+  const line = ({ name, playing, recording }) => {
+    const what = recording ? 'recording what it plays' : playing ? 'playing' : 'open, but not playing'
+    return `${name === 'Deezer' ? 'Deezer itself' : name}: ${what}`
+  }
+  return ['Using your sound device:', ...users.map(line)].join('\n')
+}
+
 function hear({ data }) {
   if (data.type === 'ahead') {
     // Nothing is lost: the element waits too.
@@ -112,8 +123,13 @@ function hear({ data }) {
   } else if (data.type === 'open') {
     if (!data.alone && !told) {
       told = true
-      say('Your sound device is in use, so Deezer shares it for now.', 6)
+      say('Your sound device is in use, so Deezer shares it for now.', 12, [
+        'View details',
+        () => worker.postMessage('users'),
+      ])
     }
+  } else if (data.type === 'users') {
+    say(usersText(data.users), 20, ['Close', () => say('')])
   } else if (data.type === 'failed') {
     audio.failed = true
     say('Exclusive lossless could not use your sound device. Deezer plays normally.', 6)

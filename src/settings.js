@@ -16,7 +16,6 @@ closeOnBackdrop(settingsDialog)
 export const PAGES = {
   Lyrics: { when: () => enabled.lyrics, items: [] },
   Appearance: { items: [] },
-  'This song': { when: () => enabled.lyrics, items: [] },
   Tweaks: { when: () => enabled.tweaks, items: [renderTweaks] },
   Modules: { items: [renderModuleSettings, 'Reset', renderResetSettings] },
 }

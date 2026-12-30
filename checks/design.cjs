@@ -111,7 +111,7 @@ async function main() {
     await shot('credits')
     await run(`${root}.querySelector('main').scrollTop = 0`)
     await run(`document.querySelector('button[title="Verse settings"]').click()`)
-    for (const page of ['Lyrics', 'Appearance', 'This song', 'Tweaks', 'Modules']) {
+    for (const page of ['Lyrics', 'Appearance', 'Tweaks', 'Modules']) {
       await run(`[...${root}.querySelectorAll('#prefs nav button')].find((b) => b.textContent === '${page}').click()`)
       await shot('settings-' + page.toLowerCase().replace(' ', '-'))
       await run(`${root}.querySelector('#fields').scrollTop = 9999`)

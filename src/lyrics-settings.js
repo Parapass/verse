@@ -1,4 +1,4 @@
-// The Lyrics and This song pages, and importing TTML.
+// The Lyrics page, and the buttons above the lyrics that import and refetch them.
 import { lyricsSettings, range, renderSavedLyrics } from '../shared/settings.js'
 import { parseTTML } from '../shared/ttml.js'
 import { addButton, clamp, h } from '../shared/util.js'
@@ -62,7 +62,7 @@ function renderSongSettings(fields) {
     fields.append(note('Play a song first.'))
     return
   }
-  fields.append(h('h3', { textContent: track.title + ' · ' + track.artist }))
+  fields.append(note(track.title + ' · ' + track.artist))
 
   // Typed in or nudged with the buttons; holding a button repeats it.
   const value = h('input', { type: 'number', min: -10000, max: 10000, step: 10, value: songOffset })
@@ -115,40 +115,19 @@ function renderSongSettings(fields) {
   addButton(fields, 'Reset song offset', () => setOffset(0))
 
   const key = songKey('ttml', id)
-  const saved = localStorage.getItem(key)
-  const status = h('p', { class: 'hint', role: 'status' })
-  const picker = h('input', { type: 'file', accept: '.ttml,.xml,.dfxp', hidden: true })
-  picker.onchange = async () => {
-    const file = picker.files[0]
-    picker.value = ''
-    const error = await importTTML(file, id)
-    if (error === null) settingsDialog.close()
-    else status.textContent = error || ''
-  }
-  // Local lyrics come first, so there is nothing to fetch with them.
-  if (!saved) {
-    fields.append(h('h3', { textContent: 'Saved lyrics' }))
-    addButton(fields, 'Refetch lyrics', () => {
-      loadLyrics(true)
-      settingsDialog.close()
-    })
-    fields.append(note('Looks for this song’s lyrics again, instead of using the copy on this device.'))
-  }
-  fields.append(h('h3', { textContent: 'Local lyrics' }), picker)
-  addButton(fields, saved ? 'Replace local TTML' : 'Import local TTML', () => picker.click())
-  if (saved) {
-    addButton(fields, 'Remove TTML and use Spicy Lyrics', () => {
-      localStorage.removeItem(key)
-      loadLyrics()
-      renderSettings()
-    })
-  }
-  fields.append(status)
+  if (!localStorage.getItem(key)) return
+  fields.append(note('This song uses lyrics you imported.'))
+  addButton(fields, 'Remove TTML and use Spicy Lyrics', () => {
+    localStorage.removeItem(key)
+    loadLyrics()
+    renderSettings()
+  })
 }
 
-/** Import a TTML file as track `id`'s local lyrics. Resolves to null when
+/** Import a TTML file as the current song's local lyrics. Resolves to null when
  *  imported, otherwise an error message ('' when there is nothing to do). */
-async function importTTML(file, id = track.id) {
+async function importTTML(file) {
+  const id = track.id
   if (!file || !id) return ''
   try {
     if (file.size > 2_000_000) throw Error('Choose a file under 2 MB.')
@@ -162,19 +141,19 @@ async function importTTML(file, id = track.id) {
   }
 }
 
-// The expanded view's Import TTML button (the current song).
-const headerPicker = h('input', { type: 'file', accept: '.ttml,.xml,.dfxp', hidden: true })
-root.append(headerPicker)
-headerPicker.onchange = async () => {
-  const file = headerPicker.files[0]
-  headerPicker.value = ''
+const picker = h('input', { type: 'file', accept: '.ttml,.xml,.dfxp', hidden: true })
+root.append(picker)
+picker.onchange = async () => {
+  const file = picker.files[0]
+  picker.value = ''
   const error = await importTTML(file)
   if (!error) return
   const source = $('#fullSource')
   source.textContent = error
   setTimeout(() => source.textContent === error && showSource(), 5000)
 }
-$('#import').onclick = () => headerPicker.click()
+$('#import').onclick = () => picker.click()
+$('#refetch').onclick = () => loadLyrics(true)
 
 PAGES.Lyrics.items.push(
   ...lyricsSettings(FONTS, 'Click'),
@@ -185,9 +164,10 @@ PAGES.Lyrics.items.push(
         'How often words light up. Lower is easier on your computer, higher is smoother, up to what your screen can show.',
       ),
     ),
+  'This song',
+  renderSongSettings,
   'Spicy Lyrics',
   renderSpicySettings,
   'Saved lyrics',
   (fields) => renderSavedLyrics(fields, { count: countSavedLyrics, reset: resetSavedLyrics, press: 'Click' }),
 )
-PAGES['This song'].items.push(renderSongSettings)

@@ -124,6 +124,73 @@ test('exclusive: keeps up with the sound device', () => {
   assert.deepEqual(told.at(-1), { type: 'ahead' })
 })
 
+/** As pw-dump prints it. */
+const node = (id, state, props) => ({ id, type: 'PipeWire:Interface:Node', info: { state, props } })
+const link = (from, to) => ({
+  type: 'PipeWire:Interface:Link',
+  info: { 'output-node-id': from, 'input-node-id': to },
+})
+const DEVICES = [
+  node(1, 'running', { 'node.name': 'dac', 'media.class': 'Audio/Sink' }),
+  node(2, 'running', { 'node.name': 'hdmi', 'media.class': 'Audio/Sink' }),
+  { type: 'PipeWire:Interface:Metadata', metadata: [{ key: 'default.audio.sink', value: { name: 'dac' } }] },
+]
+
+test('exclusive: names the apps on the device that Verse plays on', () => {
+  const objects = [
+    ...DEVICES,
+    { id: 50, type: 'PipeWire:Interface:Client', info: { props: { 'application.name': 'mpv' } } },
+    node(10, 'running', { 'node.name': 'Verse' }),
+    node(11, 'running', { 'application.name': 'Firefox', 'application.process.binary': 'firefox' }),
+    node(12, 'idle', { 'application.name': 'Chromium', 'application.process.binary': 'Discord' }),
+    node(13, 'idle', { 'node.name': 'x', 'client.id': 50 }),
+    node(14, 'running', { 'application.name': 'OBS' }),
+    node(15, 'running', { 'application.name': 'Elsewhere' }),
+    node(16, 'idle', { 'application.name': 'Firefox', 'application.process.binary': 'firefox' }),
+    // Left and right have a link each.
+    ...[10, 10, 11, 11, 12, 13, 16].map((id) => link(id, 1)),
+    link(1, 14),
+    link(15, 2),
+  ]
+  const expected = [
+    { name: 'Firefox', playing: true, recording: false },
+    { name: 'Chromium (Discord)', playing: false, recording: false },
+    { name: 'mpv', playing: false, recording: false },
+    { name: 'OBS', playing: true, recording: true },
+  ]
+  assert.deepEqual(exclusive.deviceUsers(objects), expected)
+  // Not the default device, if Verse plays on another.
+  const moved = objects.map((each) => (each.info?.['output-node-id'] === 10 ? link(10, 2) : each))
+  assert.deepEqual(
+    exclusive.deviceUsers(moved).map((user) => user.name),
+    ['Elsewhere'],
+  )
+  // While Verse plays nothing, the default one.
+  const paused = objects.filter((each) => each.info?.['output-node-id'] !== 10)
+  assert.deepEqual(exclusive.deviceUsers(paused), expected)
+  assert.deepEqual(exclusive.deviceUsers(DEVICES), [])
+  assert.equal(exclusive.deviceUsers([]), null)
+})
+
+test('exclusive: tells the page who uses the device, also when that fails', async () => {
+  const answers = [
+    [null, JSON.stringify(DEVICES)],
+    [Error('gone'), ''],
+    [null, 'not JSON'],
+  ]
+  for (const [i, expected] of [[], null, null].entries()) {
+    const port = Object.assign(new EventEmitter(), {
+      start() {},
+      told: [],
+      postMessage: (data) => port.told.push(data),
+    })
+    exclusive.connect(port, undefined, () => exclusive.findUsers((_file, _args, _options, done) => done(...answers[i])))
+    port.emit('message', { data: 'users' })
+    await new Promise((done) => setTimeout(done))
+    assert.deepEqual(port.told, [{ type: 'users', users: expected }])
+  }
+})
+
 test('exclusive: takes only sound from the page', () => {
   assert.equal(exclusive.samples(new Float32Array(4)).length, 16)
   for (const data of [

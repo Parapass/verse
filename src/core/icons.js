@@ -19,4 +19,4 @@ const ICON_PATHS = {
 export const icon = (name) =>
   `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.33"><path d="${ICON_PATHS[name] || ICON_PATHS.star}"/></svg>`
 export const iconButton = (id, label) =>
-  `<button id="${id}" title="${label}" aria-label="${label}">${icon(id)}</button>`
+  `<button id="${id}" title="${label}" aria-label="${label}">${icon(id === 'refetch' ? 'update' : id)}</button>`

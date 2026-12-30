@@ -462,6 +462,34 @@ test('translations: lines that are split differently', () => {
   )
 })
 
+test('translations: a comma between lines that would run together', () => {
+  const join = (...translations) => {
+    const found = translations.map((translation, i) => ({ at: 1 + i, text: 'abc'[i].repeat(4), translation }))
+    const rows = [{ at: 1, text: found.map((line) => line.text).join(' ') }]
+    return withLrcRed({ rows }, found).rows[0].translation
+  }
+  for (const [parts, expected] of [
+    [['A snail looked me in the eyes', "It's about to die"], "A snail looked me in the eyes, it's about to die"],
+    [['How long has it been? Coming home', 'No one waits'], 'How long has it been? Coming home, no one waits'],
+    [['One', 'Two', 'Three'], 'One, two, three'],
+    // Names, I and other words keep their capital.
+    [['Without you', 'I’m lost'], 'Without you, I’m lost'],
+    [['Tell me', 'Maria'], 'Tell me, Maria'],
+    [['Fly away', 'US'], 'Fly away, US'],
+    [['Tonight', 'They’ll come'], 'Tonight, they’ll come'],
+    [['She said “go”', '¿Qué?'], 'She said “go”, ¿Qué?'],
+    // Already punctuated, going on, or in brackets.
+    [['Where are you?', 'Here'], 'Where are you? Here'],
+    [['Wait, ', 'Stop…', 'Now'], 'Wait, stop… Now'],
+    [['I walked all the way', 'to your house'], 'I walked all the way to your house'],
+    [['We dance', '(Hey)'], 'We dance (Hey)'],
+    // One missing, and a script with another comma.
+    [['One', undefined, 'Three'], 'One, three'],
+    [['花火', '夜空'], '花火 夜空'],
+  ])
+    assert.equal(join(...parts), expected)
+})
+
 test('translations: Deezer is asked when lrc.red has none in the user’s language', async () => {
   const red = (translation, foreign) => Object.assign([{ at: 1, text: 'a', translation }], { writers: ['W'], foreign })
   const own = { rows: [{ at: 1, text: 'a', translation: 'Deezer' }] }

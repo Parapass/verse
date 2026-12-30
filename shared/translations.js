@@ -14,6 +14,43 @@ const comparable = (text) =>
 /** The text of a row's background vocals. */
 const backing = (row) => [row.bg, ...(row.stack || [])].map((part) => part?.text || '').join(' ')
 
+/** English words that only have a capital when they start a sentence. Those that
+ *  are also names, such as Will, May and Grace, are left out, as is I. */
+const PLAIN = new Set(
+  `a an the this that these those it he she we you they me him her us them my your his its our their mine yours
+  who what when where why how which whose and or but nor so yet if because as than though although while until since
+  unless in on at by for from to of off with without within into onto over under above below between behind before
+  after through across around against along among beyond near toward towards up down out inside outside about like
+  is are was were am be been being do does did have has had can could would should might must shall
+  not no none nothing nobody never always ever now then there here again still just only even also maybe perhaps too
+  very more most less all any some every each everything everyone everybody something someone somebody anything anyone
+  nowhere everywhere somewhere another other both one two three many much few today tonight tomorrow yesterday
+  let come go get give take make tell say look see hear feel know think want need love hate keep leave stay stop wait
+  run walk dance sing cry die live dream remember forget try find lose hold turn put bring call ask show believe
+  don't didn't can't cannot couldn't wouldn't shouldn't gonna gotta wanna ain't let's please yes yeah
+  isn't aren't wasn't weren't doesn't haven't hasn't hadn't won't`.split(/\s+/),
+)
+
+/** `text` as the rest of a sentence: without its capital if it starts with a
+ *  plain word, also as in "It's", "They'll" and "What're". */
+const goingOn = (text) => {
+  const first = text.match(/^\p{Lu}[\p{Ll}'’]*(?=[\s,.!?…;:]|$)/u)?.[0]
+  const word = first?.toLowerCase().replace(/’/g, "'")
+  const plain = word && (PLAIN.has(word) || PLAIN.has(word.replace(/'(s|ll|re|ve|d)$/, '')))
+  return plain ? text[0].toLowerCase() + text.slice(1) : text
+}
+
+/** Translations of lines that follow each other, as one. A comma goes between
+ *  two that would run together: the first ends without punctuation and the next
+ *  starts anew, with a capital. Scripts with other commas keep the space. */
+const joined = (parts) =>
+  parts.reduce((all, part) => {
+    const open = /[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{N}]['"’”)]?$/u.test(all)
+    if (open && /^['"‘“¿¡]*[\p{Lu}\p{N}]/u.test(part)) return all + ', ' + goingOn(part)
+    // After a comma of its own the sentence goes on too.
+    return all + ' ' + (/,$/.test(all) ? goingOn(part) : part)
+  })
+
 const translated = (rows) => !!rows?.some((row) => row.translation)
 
 /** `rows` with the translations in `found`, which may come from another service
@@ -68,10 +105,8 @@ export function addTranslations(rows, found) {
         lines.filter((line) => !taken.has(line) && Math.abs(line.at - row.at) < 1),
       )
     const match = matches[i] || [near()].filter(Boolean)
-    const translation = match
-      .map((line) => line.translation)
-      .filter(Boolean)
-      .join(' ')
+    const parts = match.map((line) => line.translation?.trim()).filter(Boolean)
+    const translation = parts.length ? joined(parts) : ''
     const repeats = [comparable(row.text), comparable(row.text + backing(row))].includes(comparable(translation))
     return translation && !repeats ? { ...row, translation } : row
   })

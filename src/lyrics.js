@@ -56,6 +56,8 @@ function render(data = {}, keep = false) {
   lastLyrics = data
   renderCredits(data)
   renderSource(data)
+  // Imported lyrics come first, so there is nothing to fetch with them.
+  $('#refetch').hidden = !track.id || data.source === 'local'
   lyricsView.draw(data, keep)
   lyricsBox.classList.toggle('plain', !lyricsView.count)
   emit('lyrics', data)
@@ -318,7 +320,7 @@ on('config', (key) => {
   if (REDRAWS.includes(key) && lastLyrics?.rows) render(lastLyrics, true)
 })
 on('module', (id) => {
-  $('#card').hidden = $('#credits').hidden = $('#import').hidden = !enabled.lyrics
+  $('#card').hidden = $('#credits').hidden = $('#sync').hidden = !enabled.lyrics
   document.documentElement.toggleAttribute('data-verse-lyrics', enabled.lyrics)
   if (id !== 'lyrics') return
   restartFrames()

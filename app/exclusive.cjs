@@ -4,9 +4,10 @@
 // rate. It asks for the sound device alone; while another app uses it, it is shared.
 const fs = require('node:fs')
 const path = require('node:path')
-const { spawn } = require('node:child_process')
+const { execFile, spawn } = require('node:child_process')
 
 const PLAYER = '/usr/bin/pw-cat'
+const DUMP = '/usr/bin/pw-dump'
 const RATES = [44100, 48000, 88200, 96000, 176400, 192000]
 const FRAME = 8 // two 32-bit samples
 const bytes = (ms, rate) => Math.round((rate * ms) / 1000) * FRAME
@@ -163,13 +164,66 @@ function createOutput(tell, run = spawn, now = Date.now) {
   }
 }
 
+/** Who else uses the sound device Verse plays on, from what pw-dump prints:
+ *  { name, playing, recording } each, or null if that cannot be told. Whatever is
+ *  linked to the device keeps it from being used alone, also while it is paused or
+ *  only records what the device plays. */
+function deviceUsers(objects) {
+  const info = (object) => object.info || {}
+  const props = (object) => info(object).props || {}
+  const ofType = (type) => objects.filter((object) => object?.type === 'PipeWire:Interface:' + type)
+  const nodes = new Map(ofType('Node').map((node) => [node.id, node]))
+  const clients = new Map(ofType('Client').map((client) => [client.id, client]))
+  const links = ofType('Link').map((link) => [info(link)['output-node-id'], info(link)['input-node-id']])
+  const isOwn = (id) => props(nodes.get(id) || {})['node.name'] === 'Verse'
+
+  const standard = ofType('Metadata')
+    .flatMap((object) => object.metadata || [])
+    .find((entry) => entry.key === 'default.audio.sink')?.value?.name
+  const device =
+    links.find(([from]) => isOwn(from))?.[1] ??
+    [...nodes.values()].find((node) => standard && props(node)['node.name'] === standard)?.id
+  if (device === undefined) return null
+
+  const users = new Map()
+  for (const [from, to] of links) {
+    if (from !== device && to !== device) continue
+    const node = nodes.get(from === device ? to : from)
+    if (!node || isOwn(node.id)) continue
+    const about = { ...props(clients.get(props(node)['client.id']) || {}), ...props(node) }
+    const binary = String(about['application.process.binary'] || '')
+    let name = String(
+      about['application.name'] || about['node.description'] || about['node.name'] || binary || 'Unknown',
+    )
+    // Many apps only say "Chromium" or "WEBRTC VoiceEngine".
+    if (binary && binary !== 'electron' && !name.toLowerCase().includes(binary.toLowerCase())) name += ` (${binary})`
+    const recording = from === device
+    const user = users.get(name + recording) || { name: name.slice(0, 80), playing: false, recording }
+    user.playing ||= info(node).state === 'running'
+    users.set(name + recording, user)
+  }
+  return [...users.values()]
+}
+
+/** Asks PipeWire. Resolves to null when it does not answer. */
+const findUsers = (run = execFile) =>
+  new Promise((resolve) => {
+    run(DUMP, ['--no-colors'], { timeout: 3000, maxBuffer: 64 * 1024 * 1024 }, (error, text) => {
+      try {
+        resolve(error ? null : deviceUsers(JSON.parse(text)))
+      } catch {
+        resolve(null)
+      }
+    })
+  })
+
 /** The samples in a message of the page, or null. */
 function samples(data) {
   if (!(data instanceof Float32Array) || !data.length || data.byteLength > MAX_CHUNK || data.length % 2) return null
   return Buffer.from(data.buffer, data.byteOffset, data.byteLength)
 }
 
-function connect(port, run) {
+function connect(port, run, users = findUsers) {
   const output = createOutput((message) => port.postMessage(message), run)
   port.on('message', ({ data }) => {
     // Deezer quits on any error that is not caught.
@@ -180,6 +234,12 @@ function connect(port, run) {
       else if (data === 'flush') output.flush()
       else if (data === 'ended') output.ended()
       else if (data === 'stop') output.stop()
+      else if (data === 'users') {
+        users()
+          .catch(() => null)
+          .then((found) => port.postMessage({ type: 'users', users: found }))
+          .catch(() => {})
+      }
     } catch {
       output.flush()
       port.postMessage({ type: 'failed' })
@@ -213,4 +273,4 @@ function listen(ipcMain) {
   })
 }
 
-module.exports = { attach, available, connect, createOutput, listen, samples }
+module.exports = { attach, available, connect, createOutput, deviceUsers, findUsers, listen, samples }

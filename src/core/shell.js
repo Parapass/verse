@@ -17,7 +17,10 @@ root.innerHTML = `
     <header>
       <b>Now Playing</b>
       <div id="fullSource"></div>
-      ${iconButton('import', 'Import TTML')}
+      <div id="sync">
+        ${iconButton('refetch', 'Refetch lyrics')}
+        ${iconButton('import', 'Import TTML')}
+      </div>
       ${iconButton('settings', 'Verse settings')}
       ${iconButton('expand', 'Switch lyrics view')}
       ${iconButton('close', 'Close')}
