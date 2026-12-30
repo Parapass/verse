@@ -28,7 +28,7 @@ function setup() {
     runs.push(child)
     return child
   }
-  return { told, runs, output: exclusive.createOutput((message) => told.push(message), run) }
+  return { told, runs, run, output: exclusive.createOutput((message) => told.push(message), run) }
 }
 
 test('exclusive: holds a little sound back, then plays all of it alone', () => {
@@ -189,6 +189,66 @@ test('exclusive: tells the page who uses the device, also when that fails', asyn
     await new Promise((done) => setTimeout(done))
     assert.deepEqual(port.told, [{ type: 'users', users: expected }])
   }
+})
+
+test("exclusive: waits for Deezer's own output to close, and only names other apps", async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const rest = () => new Promise((done) => setImmediate(done))
+  const deezer = { name: 'Deezer', playing: false, recording: false }
+  const firefox = { name: 'Firefox', playing: true, recording: false }
+  async function share(answers) {
+    const { runs, run } = setup()
+    const port = Object.assign(new EventEmitter(), {
+      start() {},
+      told: [],
+      postMessage: (data) => port.told.push(data),
+    })
+    let asked = 0
+    exclusive.connect(port, run, async () => answers[Math.min(asked++, answers.length - 1)])
+    const send = (data) => port.emit('message', { data })
+    const sound = () => send(new Float32Array(44100))
+    send(new Float32Array(4410))
+    runs[0].fail('stream node 53 error: no target node available')
+    for (let i = 1; i < 3; i++) {
+      t.mock.timers.tick(80)
+      runs[i].fail('stream node 53 error: no target node available')
+    }
+    sound()
+    await rest()
+    return { runs, port, send, sound, asked: () => asked }
+  }
+
+  const own = await share([[deezer], [deezer], []])
+  assert.equal(own.runs[3].exclusive, false)
+  for (let i = 0; i < 2; i++) {
+    t.mock.timers.tick(1000)
+    await rest()
+  }
+  assert.ok(own.runs[3].ended, 'free now')
+  own.sound()
+  own.runs[3].emit('exit', 0)
+  own.sound()
+  assert.equal(own.runs[4].exclusive, true)
+  assert.deepEqual(own.port.told, [{ type: 'open', alone: true }])
+
+  for (const answer of [[deezer, firefox], [{ ...deezer, recording: true }], null]) {
+    const other = await share([answer])
+    assert.deepEqual(other.port.told, [{ type: 'open', alone: false }])
+    assert.equal(other.runs[3].ended, undefined)
+  }
+
+  // It does not look for ever, nor after a stop.
+  const stuck = await share([[deezer]])
+  for (let i = 0; i < 20; i++) {
+    t.mock.timers.tick(1000)
+    await rest()
+  }
+  assert.deepEqual([stuck.asked(), stuck.port.told], [13, [{ type: 'open', alone: false }]])
+  const stopped = await share([[deezer]])
+  stopped.send('stop')
+  t.mock.timers.tick(5000)
+  await rest()
+  assert.equal(stopped.asked(), 1)
 })
 
 test('exclusive: tells when the device is free for the browser', () => {

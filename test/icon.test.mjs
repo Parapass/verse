@@ -7,7 +7,10 @@ import path from 'node:path'
 
 const file = path.resolve('app/icon.cjs')
 
-test('app icon: the launcher follows the colour, also from the original', (t) => {
+// Only Linux has these launchers.
+const skip = process.platform !== 'linux'
+
+test('app icon: the launcher follows the colour, also from the original', { skip }, (t) => {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'verse-icon-'))
   t.after(() => fs.rmSync(data, { recursive: true }))
   const link = path.join(data, 'applications/deezer-desktop.desktop')

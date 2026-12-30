@@ -167,6 +167,10 @@ function createOutput(tell, run = spawn, now = Date.now) {
       if (inUse()) waiters.push(done)
       else done()
     },
+    /** Try to get a shared device alone. */
+    retry() {
+      if (!held && child && !child.alone) stop()
+    },
     /** After a song, see once whether a shared device is free by now. */
     ended() {
       if (held || child.alone || asked) return
@@ -235,8 +239,40 @@ function samples(data) {
   return Buffer.from(data.buffer, data.byteOffset, data.byteLength)
 }
 
+/** Deezer's browser keeps its own output open for some seconds after its last sound. */
+const LINGER = 1000
+const LOOKS = 12
+
 function connect(port, run, users = findUsers) {
-  const output = createOutput((message) => port.postMessage(message), run)
+  let looks = 0
+  let timer
+  const settle = () => {
+    clearTimeout(timer)
+    timer = null
+    looks = 0
+  }
+  /** Shared: if only Deezer itself is in the way, wait until it is not. */
+  async function look(message) {
+    const mine = (timer = setTimeout(() => {}, 0))
+    const found = await users().catch(() => null)
+    if (timer !== mine) return
+    timer = null
+    const own = found?.every(({ name, recording }) => name === 'Deezer' && !recording)
+    if (!own || ++looks > LOOKS) return port.postMessage(message)
+    if (found.length) timer = setTimeout(() => look(message), LINGER)
+    else output.retry()
+  }
+  const output = createOutput((message) => {
+    if (message.type === 'open') {
+      if (!message.alone) {
+        clearTimeout(timer)
+        look(message).catch(() => {})
+        return
+      }
+      settle()
+    }
+    port.postMessage(message)
+  }, run)
   port.on('message', ({ data }) => {
     // Deezer quits on any error that is not caught.
     try {
@@ -245,8 +281,11 @@ function connect(port, run, users = findUsers) {
       else if (data?.rate) output.setRate(data.rate)
       else if (data === 'flush') output.flush()
       else if (data === 'ended') output.ended()
-      else if (data === 'stop') output.stop()
-      else if (data === 'release') {
+      else if (data === 'stop') {
+        settle()
+        output.stop()
+      } else if (data === 'release') {
+        settle()
         output.stop()
         output.whenFree(() => port.postMessage({ type: 'free' }))
       } else if (data === 'users') {
@@ -260,7 +299,10 @@ function connect(port, run, users = findUsers) {
       port.postMessage({ type: 'failed' })
     }
   })
-  port.on('close', () => output.flush())
+  port.on('close', () => {
+    settle()
+    output.flush()
+  })
   port.start()
 }
 
