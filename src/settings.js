@@ -48,9 +48,15 @@ function updateDependentControls() {
 
 export const note = (text) => h('p', { class: 'hint', textContent: text })
 
-/** A row like that of a module: a name and what it is about, then its controls. */
+/** A row like that of a module: a name and what it is about, if that needs saying,
+ *  then its controls. */
 export const settingRow = (label, about, ...controls) =>
-  h('div', { class: 'row' }, h('span', {}, h('b', { textContent: label }), h('small', {}, about)), ...controls)
+  h(
+    'div',
+    { class: 'row' },
+    h('span', {}, h('b', { textContent: label }), ...(about ? [h('small', {}, about)] : [])),
+    ...controls,
+  )
 
 function renderModuleSettings(fields) {
   fields.append(note('Turn Verse features on or off. Changes apply immediately and are saved in this Deezer profile.'))

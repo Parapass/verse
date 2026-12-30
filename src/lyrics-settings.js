@@ -15,9 +15,6 @@ const button = (textContent, onclick) => h('button', { type: 'button', textConte
 
 /** Each source of lyrics: where it comes in the order, and whether it is used. */
 function renderSourceOrder(fields) {
-  fields.append(
-    note('Verse shows the lyrics of the first one that has the song. Translations have their own switches.'),
-  )
   const order = allSources(config)
   const change = (focus) => {
     saveConfig()
@@ -26,7 +23,7 @@ function renderSourceOrder(fields) {
     root.querySelector(`#fields [data-source="${focus}"]:enabled`)?.focus()
   }
   for (const [i, kind] of order.entries()) {
-    const [label, about] = SOURCES[kind]
+    const [label] = SOURCES[kind]
     const move = (by, sign, name) => {
       const node = button(sign, () => {
         const next = order.filter((each) => each !== kind)
@@ -34,9 +31,10 @@ function renderSourceOrder(fields) {
         config.sources = next.join()
         change(kind + sign)
       })
+      node.className = 'plain'
       node.dataset.source = kind + sign
       node.ariaLabel = node.title = `Move ${label} ${name}`
-      node.disabled = !order[i + by]
+      node.hidden = !order[i + by]
       return node
     }
     const input = h('input', { type: 'checkbox', checked: isSourceOn(config, kind), 'aria-label': 'Use ' + label })
@@ -45,15 +43,14 @@ function renderSourceOrder(fields) {
       config.sourcesOff = order.filter((each) => (each === kind ? !input.checked : !isSourceOn(config, each))).join()
       change(kind)
     }
-    fields.append(settingRow(`${i + 1}. ${label}`, about, move(-1, '↑', 'up'), move(1, '↓', 'down'), input))
+    fields.append(settingRow(label, '', move(1, '↓', 'down'), move(-1, '↑', 'up'), input))
   }
 }
 
 function renderSources(fields) {
   renderSourceOrder(fields)
-  if (hasServerKey() && !clientKey()) {
-    fields.append(settingRow('Spicy Lyrics key', 'Your server key, from KWallet. It never reaches this page.'))
-  } else {
+  // Only builds without a key of their own ask for one.
+  if (!hasServerKey() || clientKey()) {
     if (!hasLibraryKey()) fields.append(clientKeyRow())
     // Their terms ask to say this wherever the SDK is used (docs/PRIVACY.md).
     const privacy = note(
@@ -74,8 +71,7 @@ function renderSources(fields) {
     press: 'Click',
     label: 'Delete all',
   })
-  const about = h('span', {}, saved.state, ' Deleted ones come back when you play the song. Imported lyrics stay.')
-  fields.append(settingRow('Saved lyrics', about, saved.button))
+  fields.append(settingRow('Saved lyrics', saved.state, saved.button))
 }
 
 function clientKeyRow() {
@@ -111,7 +107,6 @@ function renderSongSettings(fields) {
     fields.append(note('Play a song first.'))
     return
   }
-  fields.append(note(track.title + ' · ' + track.artist))
 
   // Typed in or nudged with the buttons; holding a button repeats it.
   const value = h('input', { type: 'number', min: -10000, max: 10000, step: 10, value: songOffset })
@@ -124,49 +119,51 @@ function renderSongSettings(fields) {
   }
   value.oninput = () => value.value !== '' && setOffset(Number(value.value))
   value.onchange = () => setOffset(Number(value.value))
-  const nudge = (step) => {
-    const button = h('button', {
+  /** One step; held, it goes on, and faster after a while. */
+  const nudge = (sign, title) => {
+    const node = h('button', {
       type: 'button',
-      textContent: (step > 0 ? '+' : '−') + Math.abs(step),
-      title: (step > 0 ? 'Lyrics earlier by ' : 'Lyrics later by ') + Math.abs(step) + ' ms',
+      class: 'plain',
+      textContent: sign > 0 ? '+' : '−',
+      title,
+      ariaLabel: title,
     })
     let timer
     const stop = () => clearTimeout(timer)
-    button.onpointerdown = (event) => {
+    node.onpointerdown = (event) => {
       if (event.button !== 0) return
-      const repeat = (delay) => {
-        setOffset(songOffset + step)
-        timer = setTimeout(() => repeat(70), delay)
+      const repeat = (delay, count) => {
+        setOffset(songOffset + sign * (count > 15 ? 50 : 10))
+        timer = setTimeout(() => repeat(70, count + 1), delay)
       }
-      repeat(400)
+      repeat(400, 0)
     }
-    button.onpointerup = button.onpointerleave = button.onpointercancel = stop
-    button.onkeydown = (event) => {
+    node.onpointerup = node.onpointerleave = node.onpointercancel = stop
+    node.onkeydown = (event) => {
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault()
-        setOffset(songOffset + step)
+        setOffset(songOffset + sign * 10)
       }
     }
-    return button
+    return node
   }
   const reset = button('Reset', () => setOffset(0))
+  reset.className = 'plain'
   reset.hidden = !songOffset
   const controls = h(
     'div',
     { class: 'offset', role: 'group', 'aria-label': 'Song offset' },
     reset,
-    nudge(-100),
-    nudge(-10),
+    nudge(-1, 'Lyrics later'),
     h('span', { class: 'value' }, value, h('small', { textContent: 'ms' })),
-    nudge(10),
-    nudge(100),
+    nudge(1, 'Lyrics earlier'),
   )
-  fields.append(settingRow('Song offset', 'Higher shows the lyrics earlier.', controls))
+  fields.append(settingRow('Offset', '', controls))
 
   const key = songKey('ttml', id)
   if (!localStorage.getItem(key)) {
     const prefer = h('select', { 'aria-label': 'Preferred source' })
-    prefer.add(new Option('Same as below', ''))
+    prefer.add(new Option('Default', ''))
     for (const [kind, [label]] of Object.entries(SOURCES)) prefer.add(new Option(label, kind))
     prefer.value = localStorage.getItem(songKey('source', id)) || ''
     prefer.onchange = () => {
@@ -174,7 +171,7 @@ function renderSongSettings(fields) {
       else localStorage.removeItem(songKey('source', id))
       if (track.id === id) loadLyrics()
     }
-    fields.append(settingRow('Preferred source', 'Tried first for this song, even if it is off below.', prefer))
+    fields.append(settingRow('Preferred source', '', prefer))
     return
   }
   const remove = button('Remove', () => {
@@ -182,7 +179,7 @@ function renderSongSettings(fields) {
     loadLyrics()
     renderSettings()
   })
-  fields.append(settingRow('Imported lyrics', 'This song uses a TTML file of yours.', remove))
+  fields.append(settingRow('Imported lyrics', '', remove))
 }
 
 /** Import a TTML file as the current song's local lyrics. Resolves to null when
@@ -227,6 +224,6 @@ PAGES.Lyrics.items.push(
     ),
   'This song',
   renderSongSettings,
-  'Sources',
+  'Source order',
   renderSources,
 )

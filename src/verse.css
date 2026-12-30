@@ -928,7 +928,17 @@ section:not([data-bg='Kawarp']) #warp,
 #fields .row > input[type='password'] {
   width: 200px;
 }
-/* Song offset: Reset −100 −10 [value] +10 +100 */
+/* Quiet buttons in a row, such as the arrows */
+#fields button.plain {
+  min-width: 32px;
+  padding: 4px 8px;
+  border-color: transparent;
+  color: var(--text-soft);
+}
+#fields button.plain:hover {
+  color: var(--text);
+}
+/* Offset: Reset − [value] + */
 #fields .offset {
   display: flex;
   flex: none;
@@ -936,8 +946,6 @@ section:not([data-bg='Kawarp']) #warp,
   gap: 8px;
 }
 #fields .offset button {
-  min-width: 48px;
-  padding: 4px 8px;
   font-variant-numeric: tabular-nums;
   touch-action: none;
   user-select: none;
