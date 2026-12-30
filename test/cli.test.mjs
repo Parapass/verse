@@ -205,5 +205,11 @@ test(
     run('update')
     assert.match(fs.readFileSync(link, 'utf8'), /^Icon=verseheart-green$/m)
     assert.match(fs.readFileSync(link, 'utf8'), /^X-VerseCLI=true$/m)
+
+    // Also by its path, as Verse writes it now.
+    const byPath = `Icon=${path.join(root, 'icons/hicolor/256x256/apps/verseheart-red.png')}`
+    fs.writeFileSync(link, fs.readFileSync(link, 'utf8').replace(/^Icon=.*$/m, byPath))
+    run('update')
+    assert.ok(fs.readFileSync(link, 'utf8').split('\n').includes(byPath))
   },
 )

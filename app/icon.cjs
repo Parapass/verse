@@ -53,8 +53,11 @@ const HALF = [
 const BARS = [...HALF, [256, 292, 38, 146], ...HALF.map(([x, y, rx, ry]) => [512 - x, y, rx, ry])]
 const BOUNDS = { x: 73, y: 73, size: 366 }
 
-const iconName = (color) => (color in COLORS ? PREFIX + color.toLowerCase() : STOCK_ICON)
+const iconName = (color) => PREFIX + color.toLowerCase()
 const iconFile = (color, size) => path.join(ICONS, `${size}x${size}`, 'apps', iconName(color) + '.png')
+/** What the launcher names. A full path here too: a desktop that is running does
+ *  not look into icon folders that were only made with the first colour. */
+const launcherIcon = (color) => (color in COLORS ? iconFile(color, 256) : STOCK_ICON)
 
 /** RGBA pixels of the logo, anti-aliased with 4×4 samples a pixel. */
 function draw(size, hex) {
@@ -117,7 +120,9 @@ function png(size, pixels) {
 /** The colour the launcher uses now, read from its Icon= line. */
 function current() {
   try {
-    const name = fs.readFileSync(DESKTOP, 'utf8').match(/^Icon=(?:verseheart|deezer-verse)-(\w+)$/m)?.[1]
+    const name = fs
+      .readFileSync(DESKTOP, 'utf8')
+      .match(/^Icon=(?:.*\/)?(?:verseheart|deezer-verse)-(\w+?)(?:\.png)?$/m)?.[1]
     return Object.keys(COLORS).find((color) => color.toLowerCase() === name) || ORIGINAL
   } catch {
     return ORIGINAL
@@ -126,6 +131,10 @@ function current() {
 
 /** Icon for Deezer's tray, or null for Deezer's own. */
 const trayIcon = (color) => (color in COLORS && fs.existsSync(iconFile(color, 48)) ? iconFile(color, 48) : null)
+
+/** The same, larger, for its window. */
+const windowIcon = (color) => iconFile(color, 256)
+const isOurs = (file) => /^verseheart-\w+\.png$/.test(path.basename(file))
 
 /** Draw `color`'s icons (once), remove other colours, and point Verse's
  *  launcher at them. Only touches a launcher Verse wrote (install.sh's
@@ -152,7 +161,7 @@ function install(color) {
     return true
   }
   if (!/^X-Verse(?:CLI)?=true$/m.test(desktop)) return true
-  const next = desktop.replace(/^Icon=.*$/m, 'Icon=' + iconName(color))
+  const next = desktop.replace(/^Icon=.*$/m, () => 'Icon=' + launcherIcon(color))
   if (next !== desktop) {
     fs.writeFileSync(DESKTOP + '.tmp', next)
     fs.renameSync(DESKTOP + '.tmp', DESKTOP)
@@ -176,7 +185,7 @@ function installInBackground(color, done) {
   child.on('exit', (code) => done(code === 0))
 }
 
-module.exports = { COLORS, ORIGINAL, current, installInBackground, trayIcon }
+module.exports = { COLORS, ORIGINAL, current, installInBackground, isOurs, trayIcon, windowIcon }
 
 if (require.main === module) {
   // The installer passes the name from an icon file, which is lower case.

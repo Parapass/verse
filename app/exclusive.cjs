@@ -53,6 +53,9 @@ function createOutput(tell, run = spawn, now = Date.now) {
   let failures = 0
   let busy = 0
   let asked = false
+  /** To be told once no player uses the device. */
+  let waiters = []
+  const inUse = () => !!leaving || (!!child && child !== WAITING)
 
   function open(alone) {
     if (leaving) {
@@ -68,6 +71,10 @@ function createOutput(tell, run = spawn, now = Date.now) {
     const end = () => {
       if (over) return
       over = true
+      ended(process)
+      if (!inUse()) for (const run of waiters.splice(0)) run()
+    }
+    function ended(process) {
       if (leaving === process) {
         leaving = null
         if (child === WAITING) open(true)
@@ -155,6 +162,11 @@ function createOutput(tell, run = spawn, now = Date.now) {
       close()?.kill('SIGKILL')
     },
     stop,
+    /** Run `done` when the device is let go of, or now if it is. */
+    whenFree(done) {
+      if (inUse()) waiters.push(done)
+      else done()
+    },
     /** After a song, see once whether a shared device is free by now. */
     ended() {
       if (held || child.alone || asked) return
@@ -234,7 +246,10 @@ function connect(port, run, users = findUsers) {
       else if (data === 'flush') output.flush()
       else if (data === 'ended') output.ended()
       else if (data === 'stop') output.stop()
-      else if (data === 'users') {
+      else if (data === 'release') {
+        output.stop()
+        output.whenFree(() => port.postMessage({ type: 'free' }))
+      } else if (data === 'users') {
         users()
           .catch(() => null)
           .then((found) => port.postMessage({ type: 'users', users: found }))

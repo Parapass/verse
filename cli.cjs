@@ -157,10 +157,10 @@ function linux(action, file, pkg, root, desktop, runtime) {
   // Keep the app icon chosen in Verse. Otherwise use Deezer's icon by full
   // path: icon themes such as Papirus would swap in their own.
   const before = managed ? original : exists(saved) ? read(saved) : ''
-  const chosen = before.match(/^Icon=verseheart-\w+$/m)?.[0]
+  const chosen = before.match(/^Icon=(?:.*\/)?verseheart-\w+(?:\.png)?$/m)?.[0]
   const stock = '/usr/share/icons/hicolor/256x256/apps/deezer-desktop.png'
   let shortcut = template.replace(/^Exec=.*$/m, () => `Exec="${runtime}" "${stage}" %U`)
-  if (chosen) shortcut = shortcut.replace(/^Icon=.*$/m, chosen)
+  if (chosen) shortcut = shortcut.replace(/^Icon=.*$/m, () => chosen)
   else if (exists(stock)) shortcut = shortcut.replace(/^Icon=deezer-desktop$/m, 'Icon=' + stock)
   atomic(link, shortcut.trimEnd() + '\nX-VerseCLI=true\n')
   retire()

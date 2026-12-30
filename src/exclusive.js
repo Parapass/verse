@@ -95,12 +95,34 @@ function send(on) {
   else worker.postMessage('stop')
 }
 
+/** Resolves when exclusive.cjs has let go of the sound device. */
+let freed = () => {}
+const release = () =>
+  new Promise((resolve) => {
+    freed = resolve
+    // It plays what it holds first, which takes less than this.
+    setTimeout(resolve, 3000)
+    worker.postMessage('release')
+  })
+
+let turn = 0
 /** Use the sound device, or the browser's output. */
 async function route() {
   if (!audio) return
+  const mine = ++turn
   const { context, element } = audio
   const on = enabled.exclusive && !audio.failed
+  if (!on) {
+    // The browser gets no sound, for good, from a device that is still held by
+    // exclusive.cjs. The element waits as long as the context does.
+    await context.suspend()
+    if (mine !== turn) return
+    send(false)
+    await release()
+    if (mine !== turn) return
+  }
   await context.setSinkId(on ? { type: 'none' } : '')
+  if (mine !== turn) return
   await context.resume()
   send(on && !element.paused)
 }
@@ -128,6 +150,8 @@ function hear({ data }) {
         () => worker.postMessage('users'),
       ])
     }
+  } else if (data.type === 'free') {
+    freed()
   } else if (data.type === 'users') {
     say(usersText(data.users), 20, ['Close', () => say('')])
   } else if (data.type === 'failed') {
@@ -203,7 +227,6 @@ mountModule('exclusive', () => {
   return () => {
     media.load = load
     clearTimeout(pausing)
-    send(false)
     // `enabled` changes before this runs.
     route()
   }

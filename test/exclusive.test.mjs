@@ -191,6 +191,30 @@ test('exclusive: tells the page who uses the device, also when that fails', asyn
   }
 })
 
+test('exclusive: tells when the device is free for the browser', () => {
+  const { runs, output } = setup()
+  let free = 0
+  const wait = () => output.whenFree(() => free++)
+  wait()
+  assert.equal(free, 1, 'nothing plays')
+  output.write(chunk(300))
+  output.stop()
+  wait()
+  assert.equal(free, 1, 'the rest still plays')
+  runs[0].emit('exit', 0)
+  assert.equal(free, 2)
+  // Turned on again in between: free once that has stopped as well.
+  output.write(chunk(300))
+  output.stop()
+  wait()
+  output.write(chunk(300))
+  runs[1].emit('exit', 0)
+  assert.equal(free, 2)
+  output.flush()
+  runs[2].emit('exit', null)
+  assert.equal(free, 3)
+})
+
 test('exclusive: takes only sound from the page', () => {
   assert.equal(exclusive.samples(new Float32Array(4)).length, 16)
   for (const data of [
