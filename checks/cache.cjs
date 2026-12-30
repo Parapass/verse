@@ -237,19 +237,31 @@ async function main() {
     })()`),
     [true, false, false],
   )
-  const refetch = async () => {
+  const refetch = async (id = 'refetch') => {
     asked.length = 0
-    await run(`document.querySelector('#verse-root').shadowRoot.querySelector('#refetch').click()`)
+    await run(`document.querySelector('#verse-root').shadowRoot.querySelector('#${id}').click()`)
     await new Promise((resolve) => setTimeout(resolve, 1200))
     const shown = await run(`document.querySelector('#verse-root').shadowRoot.querySelector('#lines').textContent`)
     return { shown, asked: [...asked] }
   }
-  step('Refetch lyrics', await refetch(), { shown: 'New sync', asked: ['spicy'] })
-  step('the new ones are kept', await open(), { shown: 'New sync', asked: [] })
+  const buttons = () =>
+    run(`['refetch', 'remove'].filter((id) =>
+      !document.querySelector('#verse-root').shadowRoot.querySelector('#' + id).hidden)`)
+  step('without an import: refetch', await buttons(), ['refetch'])
+  const imported = { rows: [{ start: 0, end: 9, text: 'Imported', words: [] }] }
+  await run(`localStorage.setItem('verse.ttml.1', ${JSON.stringify(JSON.stringify(imported))})`)
+  step('imported lyrics come first', await open(), { shown: 'Imported', asked: [] })
+  step('with an import: remove', await buttons(), ['remove'])
+  step('Remove refetches', await refetch('remove'), { shown: 'New sync', asked: ['spicy'] })
+  step('the import is gone', await run(`localStorage.getItem('verse.ttml.1')`), null)
+  step('and refetch is back', await buttons(), ['refetch'])
+  answers.text = 'Newer sync'
+  step('Refetch lyrics', await refetch(), { shown: 'Newer sync', asked: ['spicy'] })
+  step('the new ones are kept', await open(), { shown: 'Newer sync', asked: [] })
   answers.text = 'Newest sync'
   const all = 'Delete all'
-  step('one press deletes nothing', await press('Lyrics', all), { shown: 'New sync', asked: [] })
-  step('still kept', await open(), { shown: 'New sync', asked: [] })
+  step('one press deletes nothing', await press('Lyrics', all), { shown: 'Newer sync', asked: [] })
+  step('still kept', await open(), { shown: 'Newer sync', asked: [] })
   step('two presses: all deleted', await press('Lyrics', all, 2), { shown: 'Newest sync', asked: ['spicy'] })
 
   // Deezer stands in.

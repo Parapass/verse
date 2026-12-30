@@ -79,7 +79,7 @@ To use your own Spicy Lyrics client key (`sl_pk_…`), enter it under **Verse se
 
 - Click a line to jump to it.
 - Double-click the source above the lyrics to copy the song's `/get-ttml` command.
-- If lyrics are wrong or out of date, use **Refetch lyrics**: open the full lyrics view and point at the upload arrow at the top right.
+- If lyrics are wrong or out of date, use **Refetch lyrics**: open the full lyrics view and point at the upload arrow at the top right. If the song uses a TTML file you imported, a bin slides out there instead: it removes the file and refetches the lyrics.
 
 [docs/PRIVACY.md](docs/PRIVACY.md) explains what Verse sends, and to whom.
 

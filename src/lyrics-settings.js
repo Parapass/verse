@@ -1,4 +1,4 @@
-// The Lyrics page, and the buttons above the lyrics that import and refetch them.
+// The Lyrics page, and the buttons above the lyrics that import, refetch and remove them.
 import { lyricsSettings, range, savedLyricsControls } from '../shared/settings.js'
 import { SOURCES, allSources, isSourceOn } from '../shared/sources.js'
 import { parseTTML } from '../shared/ttml.js'
@@ -212,6 +212,10 @@ picker.onchange = async () => {
 }
 $('#import').onclick = () => picker.click()
 $('#refetch').onclick = () => loadLyrics(true)
+$('#remove').onclick = () => {
+  localStorage.removeItem(songKey('ttml'))
+  loadLyrics(true)
+}
 
 PAGES.Lyrics.items.push(
   ...lyricsSettings(FONTS, 'Click'),

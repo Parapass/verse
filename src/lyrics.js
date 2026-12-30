@@ -57,8 +57,10 @@ function render(data = {}, keep = false) {
   lastLyrics = data
   renderCredits(data)
   renderSource(data)
-  // Imported lyrics come first, so there is nothing to fetch with them.
-  $('#refetch').hidden = !track.id || data.source === 'local'
+  // Imported lyrics come first, so they have to go before anything is fetched.
+  const isLocal = data.source === 'local'
+  $('#refetch').hidden = !track.id || isLocal
+  $('#remove').hidden = !track.id || !isLocal
   lyricsView.draw(data, keep)
   lyricsBox.classList.toggle('plain', !lyricsView.count)
   emit('lyrics', data)

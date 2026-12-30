@@ -396,12 +396,13 @@ section header {
 .lyrics header b {
   visibility: hidden;
 }
-/* Import TTML, with Refetch lyrics sliding out beside it. */
+/* Import TTML, with Refetch lyrics sliding out beside it, or Remove when the
+   song uses an imported file. */
 #sync {
   display: flex;
   flex: none;
 }
-#sync #refetch {
+#sync :is(#refetch, #remove) {
   width: 0;
   padding-inline: 0;
   overflow: hidden;
@@ -411,7 +412,7 @@ section header {
     margin 0.2s ease,
     opacity 0.2s ease;
 }
-#sync:is(:hover, :has(:focus-visible)) #refetch {
+#sync:is(:hover, :has(:focus-visible)) :is(#refetch, #remove) {
   width: 36px;
   margin-right: 4px;
   opacity: 1;
