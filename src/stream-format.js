@@ -23,7 +23,6 @@ export const formatLabel = ({ codec, bits, rate }) =>
 
 const formats = new WeakMap() // by MediaSource
 const addresses = new Map()
-const listeners = []
 
 const createObjectURL = URL.createObjectURL
 URL.createObjectURL = function (object) {
@@ -39,9 +38,7 @@ URL.createObjectURL = function (object) {
 export function noteChunk(source, mime, bytes) {
   const known = formats.get(source)
   const format = /flac/i.test(mime) ? flacHeader(bytes) : !known && /mp3|mpeg/i.test(mime) ? { codec: 'MP3' } : null
-  if (!format) return
-  formats.set(source, format)
-  for (const listener of listeners) listener()
+  if (format) formats.set(source, format)
 }
 
 /** The format of the song playing, or undefined. */
@@ -49,4 +46,3 @@ export function currentFormat() {
   const element = audioElement()
   return element && formats.get(element.srcObject || addresses.get(element.src)?.deref())
 }
-export const onFormat = (listener) => listeners.push(listener)

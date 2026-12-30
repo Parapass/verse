@@ -20,6 +20,12 @@ const BUTTON_STYLES = `
   [data-verse-button]:disabled {
     background: none; color: var(--tempo-colors-icon-neutral-primary-disabled, #706e73); cursor: not-allowed;
   }
+  [data-verse-quality] {
+    flex-shrink: 0; margin-inline: 8px; white-space: nowrap; font-size: 12px; font-variant-numeric: tabular-nums;
+    color: var(--tempo-colors-text-neutral-secondary-default, #a19fa4);
+  }
+  /* It would run into the time. */
+  @media (width < 900px) { [data-verse-quality] { display: none } }
   [data-verse-button]:focus-visible { outline: 2px solid var(--tempo-colors-border-neutral-primary-focused, #ad47ff) }
 `
 

@@ -7,6 +7,7 @@ import { enabled } from './core/modules.js'
 import { $ } from './core/shell.js'
 import { followTrack, openDetails } from './details.js'
 import { updatePlayingFrom } from './playing-from.js'
+import { qualityLabel, updateQuality } from './quality.js'
 import { openSettings } from './settings.js'
 import { hadBar, layout, openSidebar, setView } from './sidebar.js'
 
@@ -114,7 +115,7 @@ function restoreLyricsButton() {
  *  the add-to-playlist button, and Lyrics in place of Deezer's lyrics button (or before the queue button). Buttons of disabled
  *  modules are removed. */
 function placePlayerButtons(bar) {
-  const ours = Object.values(playerButtons)
+  const ours = [...Object.values(playerButtons), qualityLabel]
   // Not the open queue after it (openQueue), whose songs and buttons would match.
   const row = bar.firstElementChild
   const controls = [...(row || bar).querySelectorAll('button,[role="button"],a')].filter((b) => !ours.includes(b))
@@ -141,7 +142,7 @@ function placePlayerButtons(bar) {
     nativeLyrics.style.setProperty('display', 'none', 'important')
   }
 
-  /** Insert the visible buttons of `group` in order after `anchor`, or at
+  /** Insert the visible parts of `group` in order after `anchor`, or at
    *  the start of `container` without one. */
   function place(container, anchor, group) {
     for (const [button, visible] of group) {
@@ -169,7 +170,10 @@ function placePlayerButtons(bar) {
     rightAnchor = queue.previousElementSibling
     while (rightAnchor && ours.includes(rightAnchor)) rightAnchor = rightAnchor.previousElementSibling
   }
-  place(rightBox || right, rightAnchor, [[lyrics, enabled.lyrics]])
+  place(rightBox || right, rightAnchor, [
+    [qualityLabel, updateQuality()],
+    [lyrics, enabled.lyrics],
+  ])
 }
 
 // Verse settings sit in Deezer's top bar, between the notifications bell

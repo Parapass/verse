@@ -16,8 +16,9 @@ Verse adds synced lyrics, a Now Playing sidebar and other improvements to the De
 
 | Tweak                   | What it does                                                                  |
 | ----------------------- | ----------------------------------------------------------------------------- |
+| Sound quality           | Shows the playing song's format in the player bar, like FLAC, 24-bit / 96 kHz |
 | Exclusive lossless      | Linux: unchanged sound, with your sound device to itself (off by default)     |
-| Track details           | Shows the label, ISRC, UPC, release date and sound format                     |
+| Track details           | Shows the label, ISRC, UPC and release date                                   |
 | Heart next to the time  | Moves the heart in tracklists to make room for titles                         |
 | Compact tracklists      | Fits more songs on the screen (off by default)                                |
 | Real release dates      | Shows an album's own release date, not the original one                       |

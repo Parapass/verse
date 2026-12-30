@@ -12,6 +12,7 @@ export const MODULE_SPECS = {
  *  off. Those run only while Tweaks is on. */
 export const TWEAKS = {
   Sound: [
+    [['quality'], 'Sound quality', 'The playing song’s format in the player bar, such as FLAC, 24-bit / 96 kHz.'],
     [
       ['exclusive'],
       'Exclusive lossless',

@@ -136,7 +136,7 @@ async function exercise(reloaded) {
     [...root.querySelectorAll('#prefs nav button')].find((tab) => tab.textContent === name).click()
   const flip = (id) => toggle(id).click()
   openTab('Tweaks')
-  if (root.querySelectorAll('#fields input[data-module]').length !== 9) throw Error('Tweaks are missing')
+  if (root.querySelectorAll('#fields input[data-module]').length !== 10) throw Error('Tweaks are missing')
   await wait('track details button', () => visible(find('Track details')) && html.hasAttribute('data-verse-rail'))
   flip('details')
   await wait('track details off', () => !visible(find('Track details')) && html.hasAttribute('data-verse-rail'))
@@ -145,6 +145,24 @@ async function exercise(reloaded) {
   flip('details')
   flip('top links copyright rail')
   await wait('both on again', () => visible(find('Track details')) && html.hasAttribute('data-verse-rail'))
+
+  // The quality, once the playing song's own data (a FLAC header) tells it.
+  const quality = () => document.querySelector('#page_player [data-verse-quality]')
+  if (quality()) throw Error('A quality without a song')
+  const header = new Uint8Array(60)
+  header.set([0x64, 0x66, 0x4c, 0x61]) // dfLa, then 24-bit / 96 kHz
+  header.set([0x17, 0x70, 0x03, 0x70], 22)
+  const source = new MediaSource()
+  const audio = new Audio(URL.createObjectURL(source))
+  audio.volume = 0.5
+  await new Promise((resolve) => (source.onsourceopen = resolve))
+  source.addSourceBuffer('audio/mp4; codecs="flac"').appendBuffer(header)
+  await wait('quality in the bar', () => visible(quality()) && quality().textContent === 'FLAC, 24-bit / 96 kHz')
+  if (quality().nextElementSibling !== find('Lyrics') && find('Lyrics')) throw Error('Quality is not beside Lyrics')
+  flip('quality')
+  await wait('quality off', () => !quality())
+  flip('quality')
+  await wait('quality on again', () => visible(quality()))
 
   root.querySelector('#prefs').close()
 
