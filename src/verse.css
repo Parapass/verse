@@ -902,19 +902,15 @@ section:not([data-bg='Kawarp']) #warp,
 }
 /* Rows: what it is on the left, the control on the right */
 #fields label,
-#fields .offset {
+#fields .row {
   display: flex;
   align-items: center;
   gap: 12px;
   min-height: 48px;
   padding: 4px 0;
 }
-#fields label > :first-child,
-#fields .offset > span:first-child {
+#fields label > :first-child {
   margin-left: auto;
-}
-#fields .offset > span:first-child {
-  margin: 0 auto 0 0;
 }
 #fields label > :is(input, select, output) {
   flex-shrink: 0;
@@ -929,11 +925,14 @@ section:not([data-bg='Kawarp']) #warp,
   display: inline-flex;
   margin: 8px 8px 0 0;
 }
-#fields > input[type='password'] {
-  width: 100%;
+#fields .row > input[type='password'] {
+  width: 200px;
 }
-/* Song offset: −100 −10 [value] +10 +100 */
+/* Song offset: Reset −100 −10 [value] +10 +100 */
 #fields .offset {
+  display: flex;
+  flex: none;
+  align-items: center;
   gap: 8px;
 }
 #fields .offset button {
@@ -961,17 +960,29 @@ section:not([data-bg='Kawarp']) #warp,
   color: var(--text-soft);
   font: var(--small-regular);
 }
-/* Module rows: name and description, switch on the right */
+/* Rows with a name and a description, as modules have: switch or buttons on the right */
 #fields label.module {
   justify-content: space-between;
   gap: 24px;
   padding: 8px 0;
   cursor: pointer;
 }
+#fields .row {
+  gap: 8px;
+  padding: 8px 0;
+}
 #fields .module > span {
   margin: 0;
 }
-#fields .module small {
+#fields .row > span:first-child {
+  flex: 1;
+  min-width: 0;
+  margin-right: 16px;
+}
+#fields .row > button {
+  flex: none;
+}
+#fields :is(.module, .row > span) small {
   display: block;
   color: var(--text-soft);
   font: var(--small-regular);
@@ -1037,8 +1048,12 @@ section:not([data-bg='Kawarp']) #warp,
   color: var(--text);
 }
 @media (max-width: 680px) {
-  #fields label:not(.module) {
+  #fields label:not(.module),
+  #fields .row {
     flex-wrap: wrap;
+  }
+  #fields .row:has(.offset) > span {
+    flex-basis: 100%;
   }
 }
 

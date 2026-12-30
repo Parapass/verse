@@ -1,6 +1,6 @@
 // The settings both apps have: their defaults, names and ranges. A setting
 // added here shows up in both.
-import { addButton, h } from './util.js'
+import { h } from './util.js'
 
 export const toggle = (label, key) => ({ label, key, type: 'toggle' })
 export const choice = (label, key, options) => ({ label, key, type: 'choice', options })
@@ -82,17 +82,18 @@ export function lyricsStyle(config, fonts) {
   }
 }
 
-/** The settings for lyrics kept on the device (cache.js). `reset` deletes them
- *  and resolves to whether that worked. The button asks for a second press. */
-export function renderSavedLyrics(fields, { count, reset, press }) {
-  const state = h('p', { class: 'hint', role: 'status' })
+/** What says how many songs have lyrics kept on the device (cache.js), and the
+ *  button that deletes them after a second press. `reset` does that and resolves
+ *  to whether it worked. */
+export function savedLyricsControls({ count, reset, press, label = 'Delete all saved lyrics' }) {
+  const state = h('span', { role: 'status' })
   const tell = async (before = '') => {
     const songs = await count()
     state.textContent = before + (songs === null ? '' : songs === 1 ? '1 song is saved.' : `${songs} songs are saved.`)
   }
-  const label = 'Delete all saved lyrics'
   let timer
-  const button = addButton(fields, label, async () => {
+  const button = h('button', { type: 'button', textContent: label })
+  button.onclick = async () => {
     clearTimeout(timer)
     if (button.textContent === label) {
       button.textContent = press + ' again to delete'
@@ -102,12 +103,19 @@ export function renderSavedLyrics(fields, { count, reset, press }) {
     button.textContent = label
     if (await reset()) await tell('Deleted. ')
     else state.textContent = 'Could not delete them. Try again.'
-  })
+  }
+  tell()
+  return { state, button }
+}
+
+/** The same as settings of their own, one below the other. */
+export function renderSavedLyrics(fields, options) {
+  const { state, button } = savedLyricsControls(options)
   fields.append(
-    state,
+    button,
+    h('p', { class: 'hint' }, state),
     h('p', { class: 'hint', textContent: 'Songs get their lyrics again when you play them. Imported TTML stays.' }),
   )
-  tell()
 }
 
 export const SOURCE_NAMES = {

@@ -75,7 +75,7 @@ If Deezer doesn't start or play, quit it and uninstall Verse.
 
 Lyrics come from [Spicy Lyrics](https://spicylyrics.org), or from Deezer when Spicy Lyrics has none. Translations come from [lrc.red](https://lrc.red) or Deezer.
 
-To use your own Spicy Lyrics client key (`sl_pk_…`), enter it under **Verse settings › Lyrics › Spicy Lyrics**. It has to belong to an approved Library app, or to a Website app that lists `https://www.deezer.com`. Never enter a server key (`sl_sk_…`) there.
+To use your own Spicy Lyrics client key (`sl_pk_…`), enter it under **Verse settings › Lyrics › Sources**. It has to belong to an approved Library app, or to a Website app that lists `https://www.deezer.com`. Never enter a server key (`sl_sk_…`) there.
 
 - Click a line to jump to it.
 - Double-click the source above the lyrics to copy the song's `/get-ttml` command.

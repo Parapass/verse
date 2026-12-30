@@ -1,59 +1,69 @@
 // The Lyrics page, and the buttons above the lyrics that import and refetch them.
-import { lyricsSettings, range, renderSavedLyrics } from '../shared/settings.js'
+import { lyricsSettings, range, savedLyricsControls } from '../shared/settings.js'
 import { parseTTML } from '../shared/ttml.js'
-import { addButton, clamp, h } from '../shared/util.js'
+import { clamp, h } from '../shared/util.js'
 import { setSongOffset, songKey, songOffset, track } from './core/app.js'
 import { $, root } from './core/shell.js'
 import { FONTS } from './customization.js'
 import { clientKey, hasLibraryKey, hasServerKey, removeClientKey, saveClientKey, validKey } from './lookup.js'
 import { countSavedLyrics, loadLyrics, resetSavedLyrics, resumeFollowing, showSource } from './lyrics.js'
-import { PAGES, note, renderSettings, settingsDialog } from './settings.js'
+import { PAGES, note, renderSettings, settingRow } from './settings.js'
 
-function renderSpicySettings(fields) {
-  fields.append(
-    note('Local TTML takes priority, then community syncs on Spicy Lyrics. ' + 'Positive offsets advance lyrics.'),
-  )
+const button = (textContent, onclick) => h('button', { type: 'button', textContent, onclick })
+
+function renderSources(fields) {
   if (hasServerKey() && !clientKey()) {
-    fields.append(h('h3', { textContent: 'Your server key' }), note('In use from KWallet. It never reaches this page.'))
-  } else if (!hasLibraryKey()) {
-    fields.append(h('h3', { textContent: 'Spicy Lyrics client key' }))
-    const key = h('input', {
-      type: 'password',
-      placeholder: 'sl_pk_…',
-      autocomplete: 'off',
-      'aria-label': 'Spicy Lyrics client key',
-    })
-    const state = note(clientKey() ? 'Client key saved on this device.' : 'No key saved.')
-    fields.append(key, state)
-    addButton(fields, 'Save client key', () => {
-      const value = key.value.trim()
-      key.value = ''
-      if (!validKey(value)) {
-        state.textContent = 'Use a publishable sl_pk_ key. Never enter a secret key.'
-        return
-      }
-      saveClientKey(value)
-      state.textContent = 'Client key saved.'
-      loadLyrics()
-    })
-    addButton(fields, 'Remove client key', () => {
-      removeClientKey()
-      state.textContent = 'Client key removed.'
-      loadLyrics()
-    })
+    fields.append(settingRow('Spicy Lyrics key', 'Your server key, from KWallet. It never reaches this page.'))
+  } else {
+    if (!hasLibraryKey()) fields.append(clientKeyRow())
+    // Their terms ask to say this wherever the SDK is used (docs/PRIVACY.md).
+    const privacy = note(
+      'With a client key, Verse uses the Spicy Lyrics SDK. Its frame on this page receives your IP address and technical ' +
+        'details of your browser and connection, and passes them to Cloudflare Turnstile to check that you’re a person. ',
+    )
+    const link = {
+      href: 'https://developers.spicylyrics.org/privacy/sdk',
+      target: '_blank',
+      rel: 'noopener noreferrer',
+    }
+    privacy.append(h('a', { ...link, textContent: 'SDK Privacy Notice' }))
+    fields.append(privacy)
   }
-  addButton(fields, 'Retry Spicy Lyrics', () => {
-    loadLyrics(true)
-    settingsDialog.close()
+  const saved = savedLyricsControls({
+    count: countSavedLyrics,
+    reset: resetSavedLyrics,
+    press: 'Click',
+    label: 'Delete all',
   })
-  // Their terms ask to say this wherever the SDK is used (docs/PRIVACY.md).
-  const privacy = note(
-    'With a client key, Verse uses the Spicy Lyrics SDK. Its frame on this page receives your IP address and technical ' +
-      'details of your browser and connection, and passes them to Cloudflare Turnstile to check that you’re a person. ',
-  )
-  const link = { href: 'https://developers.spicylyrics.org/privacy/sdk', target: '_blank', rel: 'noopener noreferrer' }
-  privacy.append(h('a', { ...link, textContent: 'SDK Privacy Notice' }))
-  fields.append(privacy)
+  const about = h('span', {}, saved.state, ' Deleted ones come back when you play the song. Imported lyrics stay.')
+  fields.append(settingRow('Saved lyrics', about, saved.button))
+}
+
+function clientKeyRow() {
+  const key = h('input', {
+    type: 'password',
+    placeholder: 'sl_pk_…',
+    autocomplete: 'off',
+    'aria-label': 'Spicy Lyrics client key',
+  })
+  const state = h('span', { role: 'status', textContent: clientKey() ? 'Saved on this device.' : 'No key saved.' })
+  const save = button('Save', () => {
+    const value = key.value.trim()
+    key.value = ''
+    if (!validKey(value)) {
+      state.textContent = 'Use a publishable sl_pk_ key. Never enter a secret key.'
+      return
+    }
+    saveClientKey(value)
+    loadLyrics()
+    renderSettings()
+  })
+  const remove = button('Remove', () => {
+    removeClientKey()
+    loadLyrics()
+    renderSettings()
+  })
+  return settingRow('Spicy Lyrics key', state, key, save, ...(clientKey() ? [remove] : []))
 }
 
 function renderSongSettings(fields) {
@@ -70,6 +80,7 @@ function renderSongSettings(fields) {
     if (track.id !== id) return
     setSongOffset(clamp(Math.round(ms) || 0, -10000, 10000))
     if (Number(value.value) !== songOffset) value.value = songOffset
+    reset.hidden = !songOffset
     resumeFollowing()
   }
   value.oninput = () => value.value !== '' && setOffset(Number(value.value))
@@ -99,29 +110,28 @@ function renderSongSettings(fields) {
     }
     return button
   }
-  fields.append(
-    h(
-      'div',
-      { class: 'offset', role: 'group', 'aria-label': 'Song offset' },
-      h('span', { textContent: 'Song offset' }),
-      nudge(-100),
-      nudge(-10),
-      h('span', { class: 'value' }, value, h('small', { textContent: 'ms' })),
-      nudge(10),
-      nudge(100),
-    ),
+  const reset = button('Reset', () => setOffset(0))
+  reset.hidden = !songOffset
+  const controls = h(
+    'div',
+    { class: 'offset', role: 'group', 'aria-label': 'Song offset' },
+    reset,
+    nudge(-100),
+    nudge(-10),
+    h('span', { class: 'value' }, value, h('small', { textContent: 'ms' })),
+    nudge(10),
+    nudge(100),
   )
-  fields.append(note('Added to the global offset. Positive values advance the lyrics.'))
-  addButton(fields, 'Reset song offset', () => setOffset(0))
+  fields.append(settingRow('Song offset', 'Higher shows the lyrics earlier.', controls))
 
   const key = songKey('ttml', id)
   if (!localStorage.getItem(key)) return
-  fields.append(note('This song uses lyrics you imported.'))
-  addButton(fields, 'Remove TTML and use Spicy Lyrics', () => {
+  const remove = button('Remove', () => {
     localStorage.removeItem(key)
     loadLyrics()
     renderSettings()
   })
+  fields.append(settingRow('Imported lyrics', 'This song uses a TTML file of yours.', remove))
 }
 
 /** Import a TTML file as the current song's local lyrics. Resolves to null when
@@ -166,8 +176,6 @@ PAGES.Lyrics.items.push(
     ),
   'This song',
   renderSongSettings,
-  'Spicy Lyrics',
-  renderSpicySettings,
-  'Saved lyrics',
-  (fields) => renderSavedLyrics(fields, { count: countSavedLyrics, reset: resetSavedLyrics, press: 'Click' }),
+  'Sources',
+  renderSources,
 )

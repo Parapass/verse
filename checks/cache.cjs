@@ -247,7 +247,7 @@ async function main() {
   step('Refetch lyrics', await refetch(), { shown: 'New sync', asked: ['spicy'] })
   step('the new ones are kept', await open(), { shown: 'New sync', asked: [] })
   answers.text = 'Newest sync'
-  const all = 'Delete all saved lyrics'
+  const all = 'Delete all'
   step('one press deletes nothing', await press('Lyrics', all), { shown: 'New sync', asked: [] })
   step('still kept', await open(), { shown: 'New sync', asked: [] })
   step('two presses: all deleted', await press('Lyrics', all, 2), { shown: 'Newest sync', asked: ['spicy'] })
