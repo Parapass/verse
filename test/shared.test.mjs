@@ -569,6 +569,11 @@ test('credits: avatars, blank names, and no other pictures', () => {
   const avatar = 'https://cdn.discordapp.com/avatars/12/ab34.webp'
   const found = { role: 'Uploader', name: 'Ann', url, avatar: avatar + '?size=64' }
   assert.deepEqual(person({ avatar: avatar + '?size=256' }), found)
+  // Someone's picture on one Discord server.
+  for (const file of ['ab34.webp', 'a_ab34.gif']) {
+    const onServer = 'https://cdn.discordapp.com/guilds/34/users/12/avatars/' + file
+    assert.equal(person({ avatar: onServer + '?size=256' }).avatar, onServer + '?size=64')
+  }
   for (const username of [undefined, '', ' ', '\u3164', '\u200b\u2800', '\u2060\u034f'])
     assert.equal(person({ username }).name, '', JSON.stringify(username))
   assert.equal(person({ username: ' 웃 ' }).name, ' 웃 ')

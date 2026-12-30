@@ -1,7 +1,9 @@
 // Who uploaded and made a sync on Spicy Lyrics: a name with a small avatar.
 import { h } from './util.js'
 
-const AVATAR = /^https:\/\/cdn\.discordapp\.com\/(?:avatars\/\d{1,20}|embed\/avatars)\/\w{1,60}\.(?:webp|png|jpg|gif)$/
+/** Discord's pictures: a person's own, theirs on one server, or a default one. */
+const AVATAR =
+  /^https:\/\/cdn\.discordapp\.com\/(?:avatars\/\d{1,20}|guilds\/\d{1,20}\/users\/\d{1,20}\/avatars|embed\/avatars)\/\w{1,60}\.(?:webp|png|jpg|gif)$/
 /** Characters that show nothing, some of which count as letters. */
 const UNSEEN = /[\p{C}\p{M}\p{Z}\u115f\u1160\u2800\u3164\uffa0]/gu
 
