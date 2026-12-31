@@ -30,6 +30,18 @@ sheet.replaceSync(`
     &:not(:first-child) {
       margin-inline-start: 12px;
     }
+    /* On one's own picture, level with the button for a new one (profile.js). */
+    &:has(+ .verse-picture) {
+      position: absolute;
+      left: 4%;
+      bottom: 4%;
+      margin: 0;
+      box-shadow: 0 2px 8px #0006;
+    }
+    & svg {
+      width: 20px;
+      height: 20px;
+    }
   }`)
 
 const profileId = () => /\/profile\/(\d+)/.exec(pagePath())?.[1]
@@ -51,6 +63,11 @@ mountModule('profile', () => {
   function sync() {
     const header = profileId() && document.querySelector(HEADER)
     if (!header) return button.remove()
+    const change = document.querySelector('.verse-picture')
+    if (change) {
+      if (change.previousElementSibling !== button) change.before(button)
+      return
+    }
     // The row for Follow is there on every profile, if only empty.
     const row = header.parentElement.nextElementSibling || header
     if (row.lastElementChild !== button) row.append(button)

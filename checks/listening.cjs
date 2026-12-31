@@ -10,7 +10,7 @@ const picture = process.argv.find((arg) => arg.endsWith('.png'))
 
 const PAGE = `<!doctype html><body style="background:#121216;color:#fff;font-family:sans-serif">
 <div class="page-topbar"><button aria-label="Notifications"></button><div data-testid="topbar-profile"></div></div>
-<main id="page_content"><div id="page_profile"><div><div class="profile-header-info"><h1>Tester</h1></div></div><div id="actions"></div></div></main>
+<main id="page_content"><div id="page_profile"><div style="width:280px"><div data-testid="user-cover" style="height:280px;border-radius:50%;background:#a7a"></div></div><div><div class="profile-header-info"><h1>Tester</h1></div></div><div id="actions"></div></div></main>
 <div id="page_player"></div>`
 
 const ACCOUNT = {
@@ -73,10 +73,16 @@ async function exercise(reloaded) {
 
   // The share button, on one's own profile and beside Follow on another's.
   const share = () => document.querySelector('#actions > .verse-share')
-  await wait('the share button', share)
+  const own = () => document.querySelector('.verse-share:has(+ .verse-picture)')
+  await wait('the share button on the picture', () => own() && !share())
+  const [left, right] = [own(), own().nextElementSibling].map((each) => each.getBoundingClientRect())
+  const cover = document.querySelector('[data-testid=user-cover]').getBoundingClientRect()
+  if (left.top !== right.top || left.height !== right.height) throw Error('The buttons on the picture are not level')
+  if (Math.abs(left.left - cover.left - (cover.right - right.right)) > 1)
+    throw Error('They are not as far from the sides')
   let copied = ''
   navigator.clipboard.writeText = async (text) => void (copied = text)
-  share().click()
+  own().click()
   await wait('the link of this profile', () => copied === 'https://www.deezer.com/profile/7')
   history.pushState(null, '', '/us/profile/8')
   document.querySelector('#actions').innerHTML = '<button>Follow</button>'
@@ -85,9 +91,10 @@ async function exercise(reloaded) {
   await wait('the link of the other profile', () => copied === 'https://www.deezer.com/profile/8')
   history.pushState(null, '', '/us/profile/7')
   document.querySelector('#actions').textContent = ''
+  await wait('it is on the picture again', () => own() && !share())
 
   toggle('profile').click()
-  await wait('no share button without profile extras', () => !share())
+  await wait('no share button without profile extras', () => !document.querySelector('.verse-share'))
   await wait('listening time without profile extras', () => box() && !document.querySelector('.verse-account'))
   toggle('profile').click()
   await wait('profile extras above it again', () => box().previousElementSibling?.matches('.verse-account'))
@@ -109,7 +116,7 @@ async function main() {
   const isolated = session.fromPartition('verse-listening-test')
   isolated.protocol.handle('https', respond)
   const win = new BrowserWindow({
-    show: false,
+    show: !!picture,
     width: 1280,
     height: 800,
     webPreferences: { session: isolated, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
