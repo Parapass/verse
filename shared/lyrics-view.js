@@ -8,6 +8,7 @@ import { interludeState, liveLines, wordStates } from './timing.js'
  *  - `config` holds the settings (settings.js), read on every use
  *  - `seek(row)` runs when a line is chosen, `duration()` gives the song's length
  *  - `empty(data)` gives the elements to show below a message
+ *  - `credits(data)` gives the elements to show after the songwriters
  *  - `changed()` runs when the next frame has something new to show
  *  - `pauseOn` lists the events that count as the user scrolling */
 export function createLyricsView({
@@ -17,6 +18,7 @@ export function createLyricsView({
   seek,
   duration,
   empty = () => [],
+  credits = () => [],
   changed = () => {},
   pauseOn = ['wheel', 'touchstart', 'pointerdown'],
 }) {
@@ -122,6 +124,7 @@ export function createLyricsView({
       const names = writers.length > 1 ? writers.slice(0, -1).join(', ') + ' & ' + writers.at(-1) : writers[0]
       box.append(h('p', { class: 'writers', textContent: 'Written by: ' + names }))
     }
+    box.append(...credits(data))
     if (data.lrcRed) {
       const link = { href: 'https://lrc.red/', target: '_blank', rel: 'noopener noreferrer', textContent: 'lrc.red' }
       box.append(h('p', { class: 'writers' }, data.lrcRed + ' from ', h('a', link)))

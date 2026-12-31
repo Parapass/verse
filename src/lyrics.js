@@ -34,6 +34,13 @@ const lyricsView = createLyricsView({
   config,
   seek: seekTo,
   duration: () => track.duration,
+  credits: (data) => {
+    if (config.makers !== 'Below the lyrics') return []
+    const made = { Uploader: 'Uploaded by: ', Maker: 'Made by: ' }
+    return creditedPeople(data.credits).map((person) =>
+      h('p', { class: 'writers' }, made[person.role], personLink(person)),
+    )
+  },
   changed: () => restartFrames(),
   empty: () => (track.id && !pendingId ? [h('button', { textContent: 'Retry', onclick: () => loadLyrics(true) })] : []),
 })
@@ -85,20 +92,42 @@ function renderCredits(data) {
   else credit('Album', track.album)
 }
 
+const personLink = (person) =>
+  h('a', { href: person.url, target: '_blank', rel: 'noopener noreferrer' }, ...drawPerson(person))
+
+/** How long the source and the people behind a sync each show when they take turns. */
+const TURN = 4000
+let turning = 0
+function takeTurns() {
+  for (const label of [$('#source'), $('#fullSource')]) {
+    // Not while someone is about to click a name.
+    if (label.offsetWidth && !label.matches(':hover')) label.classList.toggle('people')
+  }
+}
+
 /** The source of the lyrics shown, again after a message took its place. */
 export const showSource = () => renderSource(lastLyrics || {})
 function renderSource({ source, credits, spotify, rows, lines }) {
   const isLocal = source === 'local'
   const known = isLocal || source || (spotify && rows?.length)
+  const people = known && !isLocal && config.makers !== 'Below the lyrics' ? creditedPeople(credits) : []
+  const turns = people.length > 0 && config.makers === 'Taking turns'
+  clearInterval(turning)
+  if (turns) turning = setInterval(takeTurns, TURN)
   for (const label of [$('#source'), $('#fullSource')]) {
+    label.classList.toggle('turns', turns)
+    label.classList.remove('people')
     label.title = known && !isLocal ? `${spotify ? `Spotify ID ${spotify} · ` : ''}Double-click to copy /get-ttml` : ''
     label.textContent = isLocal ? 'Local TTML' : known ? SOURCE_NAMES[source] || source || 'Unknown source' : ''
     if (!known || isLocal) continue
     if (!rows?.length && lines?.length) label.append(' · Not synced')
-    for (const person of creditedPeople(credits)) {
-      const link = { href: person.url, target: '_blank', rel: 'noopener noreferrer' }
-      label.append(` · ${person.role} `, h('a', link, ...drawPerson(person)))
+    const names = people.flatMap((person) => [` · ${person.role} `, personLink(person)])
+    if (!turns) {
+      label.append(...names)
+      continue
     }
+    names[0] = names[0].slice(3)
+    label.replaceChildren(h('span', {}, ...label.childNodes), h('span', {}, ...names))
   }
 }
 
@@ -352,7 +381,7 @@ on('config', (key) => {
     usedSources = sourceSettings()
     return loadLyrics()
   }
-  if (REDRAWS.includes(key) && lastLyrics?.rows) render(lastLyrics, true)
+  if ((key === 'makers' || REDRAWS.includes(key)) && lastLyrics?.rows) render(lastLyrics, true)
 })
 on('module', (id) => {
   $('#card').hidden = $('#credits').hidden = $('#sync').hidden = !enabled.lyrics

@@ -1,5 +1,5 @@
 // The Lyrics page, and the buttons above the lyrics that import, refetch and remove them.
-import { lyricsSettings, range, savedLyricsControls } from '../shared/settings.js'
+import { choice, lyricsSettings, range, savedLyricsControls } from '../shared/settings.js'
 import { SOURCES, allSources, isSourceOn } from '../shared/sources.js'
 import { spotifyTrack } from '../shared/spicy.js'
 import { parseTTML } from '../shared/ttml.js'
@@ -249,8 +249,12 @@ $('#remove').onclick = () => {
   loadLyrics(true)
 }
 
+const shared = lyricsSettings(FONTS, 'Click')
+const timing = shared.indexOf('Timing')
 PAGES.Lyrics.items.push(
-  ...lyricsSettings(FONTS, 'Click'),
+  ...shared.slice(0, timing),
+  choice('Uploader and maker', 'makers', ['Always', 'Taking turns', 'Below the lyrics']),
+  ...shared.slice(timing),
   range('Refresh rate', 'fps', 15, 240, 15, ' fps'),
   (fields) =>
     fields.append(

@@ -534,6 +534,22 @@ section:not([data-bg='Kawarp']) #warp,
   max-width: 45%;
   margin-right: 8px;
 }
+/* The source and the people behind the sync, fading into each other */
+.turns {
+  display: grid;
+  align-items: center;
+}
+.turns > span {
+  grid-area: 1 / 1;
+  transition:
+    opacity 0.6s,
+    visibility 0.6s;
+}
+.turns:not(.people) > :last-child,
+.turns.people > :first-child {
+  opacity: 0;
+  visibility: hidden;
+}
 :is(#source, #fullSource) a {
   color: inherit;
   text-underline-offset: 2px;

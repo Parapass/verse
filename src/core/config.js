@@ -14,6 +14,7 @@ export const DEFAULTS = {
   appIcon: 'Purple',
   accent: 'Original',
   fps: 120,
+  makers: 'Always',
   listening: 'All time',
   scrobbleAt: 50,
   scrobbleLong: true,
