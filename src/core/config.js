@@ -15,6 +15,7 @@ export const DEFAULTS = {
   accent: 'Original',
   fps: 120,
   listening: 'All time',
+  discordLine: 'Artist',
   numbersAlbums: true,
   numbersPlaylists: true,
   numbersLoved: true,

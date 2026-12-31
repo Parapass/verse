@@ -2,10 +2,11 @@
 // heard; app/broadcast.cjs asks for it, and sends it.
 import { h } from '../shared/util.js'
 import { player, track } from './core/app.js'
+import { config } from './core/config.js'
 import { SHARING } from './core/module-flags.js'
 import { enabled, mountModule } from './core/modules.js'
 import { watchPlays } from './plays.js'
-import { PAGES, addModuleSwitch, note, renderSettings, settingRow, settingsDialog } from './settings.js'
+import { PAGES, addModuleSwitch, note, renderSettings, settingControl, settingRow, settingsDialog } from './settings.js'
 
 /** As Last.fm has it: a song counts after half of it or four minutes, from 30 seconds on. */
 const SHORTEST = 30
@@ -30,7 +31,7 @@ window.verseBroadcast = () => {
   return {
     scrobble: enabled.scrobble,
     share: enabled.discord,
-    song: enabled.discord && track.id && player()?.isPlaying?.() ? songNow() : null,
+    song: enabled.discord && track.id && player()?.isPlaying?.() ? { ...songNow(), line: config.discordLine } : null,
     position: Number(player()?.getPosition?.()) || 0,
     events: sent,
   }
@@ -96,6 +97,8 @@ function renderScrobbling(fields) {
   }
 }
 function renderDiscord(fields) {
+  const options = ['Artist', 'Song', 'Deezer']
+  fields.append(settingControl({ key: 'discordLine', type: 'choice', label: '“Listening to…” shows', options }))
   if (state) {
     const { available, connected } = state.discord
     fields.append(

@@ -111,6 +111,11 @@ async function main() {
   await tell({ account: 'me' }, true)
   said = await ask()
   assert.deepEqual([said.share, said.song.album, said.position], [true, 'Album', 79])
+  assert.equal(said.song.line, 'Artist')
+  await run(`{ const choice = ${root}.querySelector('[data-setting=discordLine] select')
+    choice.value = 'Song'
+    choice.dispatchEvent(new Event('input')) }`)
+  assert.equal((await ask()).song.line, 'Song')
   await run('window.sound.paused = true')
   assert.equal((await ask()).song, null, 'Nothing while paused')
   if (picture) {

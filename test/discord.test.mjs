@@ -32,6 +32,16 @@ test('Discord: the user’s own songs have no link, and names have the length it
   assert.equal(activity({ id: '1' }, 0), null)
 })
 
+test('Discord: what follows “Listening to” is the user’s choice', () => {
+  const shown = (more) => activity({ ...song, ...more }, 0).status_display_type
+  assert.deepEqual(
+    [shown({}), shown({ line: 'Artist' }), shown({ line: 'Song' }), shown({ line: 'Deezer' })],
+    [1, 1, 2, 0],
+  )
+  assert.equal(shown({ line: 'toString' }), 1)
+  assert.equal(shown({ artists: '' }), 0, 'No artist to show')
+})
+
 test('Discord: where it listens', () => {
   assert.equal(places('win32')[0], '\\\\?\\pipe\\discord-ipc-0')
   const found = places('linux', { XDG_RUNTIME_DIR: '/run/user/1' })

@@ -7,6 +7,8 @@ const path = require('node:path')
 
 const [HELLO, MESSAGE, CLOSE, PING, PONG] = [0, 1, 2, 3, 4]
 const LISTENING = 2
+/** What follows "Listening to" below the user's name: status_display_type. */
+const LINES = { Deezer: 0, Artist: 1, Song: 2 }
 /** Discord takes five changes in 20 seconds. */
 const MOST = 5
 const WINDOW = 20000
@@ -63,10 +65,13 @@ function activity(song, start) {
   const page = /^\d+$/.test(song.id) ? 'https://www.deezer.com/track/' + song.id : ''
   const cover = /^https:\/\/[\w.-]+\.dzcdn\.net\//.test(song.art) ? song.art : ''
   const album = line(song.album)
+  const artist = line(song.artists || song.artist)
+  const shown = Object.hasOwn(LINES, String(song.line)) ? LINES[song.line] : LINES.Artist
   return {
     type: LISTENING,
+    status_display_type: shown === LINES.Artist && !artist ? LINES.Deezer : shown,
     details: line(song.title),
-    ...(line(song.artists || song.artist) && { state: line(song.artists || song.artist) }),
+    ...(artist && { state: artist }),
     ...(page && { details_url: page, buttons: [{ label: 'Play on Deezer', url: page }] }),
     ...(cover && { assets: { large_image: cover, ...(album && { large_text: album }) } }),
     timestamps: { start, ...(song.duration > 0 && { end: start + Math.round(song.duration * 1000) }) },
