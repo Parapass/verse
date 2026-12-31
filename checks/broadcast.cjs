@@ -116,10 +116,16 @@ async function main() {
     choice.value = 'Song'
     choice.dispatchEvent(new Event('input')) }`)
   assert.equal((await ask()).song.line, 'Song')
+  assert.deepEqual([said.song.time, said.song.button], [true, true])
+  await run(`${root}.querySelector('[data-setting=discordTime] input').click()`)
+  assert.equal((await ask()).song.time, false)
+  await run(`${root}.querySelector('[data-setting=discordTime] input').click()`)
   await run('window.sound.paused = true')
   assert.equal((await ask()).song, null, 'Nothing while paused')
   if (picture) {
-    await run(`${root}.querySelector('[data-module=discord]').scrollIntoView({ block: 'end' })`)
+    await run(
+      `${root}.querySelector('[data-module=discord]').scrollIntoView({ block: '${process.env.PART || 'end'}' })`,
+    )
     await wait(500)
     writeFileSync(picture, (await win.webContents.capturePage()).toPNG())
   }

@@ -42,6 +42,12 @@ test('Discord: what follows “Listening to” is the user’s choice', () => {
   assert.equal(shown({ artists: '' }), 0, 'No artist to show')
 })
 
+test('Discord: the time and the button can be left out', () => {
+  const shown = activity({ ...song, time: false, button: false }, 0)
+  assert.deepEqual([shown.timestamps, shown.buttons], [undefined, undefined])
+  assert.ok(shown.details_url)
+})
+
 test('Discord: where it listens', () => {
   assert.equal(places('win32')[0], '\\\\?\\pipe\\discord-ipc-0')
   const found = places('linux', { XDG_RUNTIME_DIR: '/run/user/1' })

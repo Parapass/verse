@@ -81,7 +81,8 @@ function renderTweaks(fields) {
   }
 }
 
-/** The switch of a module, or of several, with its name and what it does. */
+/** The switch of a module, or of several, with its name and what it does, if that needs
+ *  saying. */
 export function addModuleSwitch(fields, id, label, description) {
   const ids = [id].flat()
   const isOn = () => ids.some((each) => enabled[each])
@@ -98,7 +99,7 @@ export function addModuleSwitch(fields, id, label, description) {
     h(
       'label',
       { class: 'module' },
-      h('span', {}, h('b', { textContent: label }), h('small', { textContent: description })),
+      h('span', {}, h('b', { textContent: label }), ...(description ? [h('small', { textContent: description })] : [])),
       input,
     ),
   )

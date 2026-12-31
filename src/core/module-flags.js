@@ -51,11 +51,8 @@ export const TWEAKS = {
 }
 /** What tells others what the user plays. On the Sharing page, apart from the tweaks. */
 export const SHARING = {
-  scrobble: ['Scrobbling', 'Adds what you play to Last.fm and scrobble.now.'],
-  discord: [
-    'Discord status',
-    'Shows friends the song you’re listening to, with its cover and time, while Discord is open on this computer.',
-  ],
+  scrobble: 'Scrobble what I play',
+  discord: 'Show what I’m listening to',
 }
 const TWEAK_IDS = new Set(Object.values(TWEAKS).flatMap((group) => group.flatMap(([ids]) => ids)))
 // Off until the user turns them on.
