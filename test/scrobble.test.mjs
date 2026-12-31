@@ -81,7 +81,7 @@ test('scrobbling: signing in to scrobble.now waits until it was allowed', async 
     t.mock.timers.tick(3000)
   }
   await connecting
-  assert.match(opened[0], /^https:\/\/scrobble\.now\/api\/auth\/\?api_key=[a-f0-9]{32}&token=T$/)
+  assert.match(opened[0], /^https:\/\/scrobble\.now\/api\/auth\/\?api_key=Deezer-Verse&token=T$/)
   assert.equal(scrobbler.state()[1].account, 'you')
 })
 

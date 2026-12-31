@@ -7,12 +7,12 @@ const path = require('node:path')
 
 const SERVICES = {
   lastfm: { name: 'Last.fm', api: 'https://ws.audioscrobbler.com/2.0/', auth: 'https://www.last.fm/api/auth/' },
-  // Takes any key, so this one only says who asks.
+  // Takes any key, and shows it where the user allows access. So it is a name.
   scrobblenow: {
     name: 'scrobble.now',
     api: 'https://scrobble.now/2.0/',
     auth: 'https://scrobble.now/api/auth/',
-    key: createHash('md5').update('Verse for Deezer').digest('hex'),
+    key: 'Deezer-Verse',
     secret: 'verse',
     asks: true,
   },
