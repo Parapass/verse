@@ -6,9 +6,10 @@ import { player, track } from './core/app.js'
 import { config } from './core/config.js'
 import { SHARING } from './core/module-flags.js'
 import { enabled, mountModule } from './core/modules.js'
+import { spotifyId } from './lyrics.js'
 import { watchPlays } from './plays.js'
 import { countsAsPlayed, songToScrobble } from './scrobble-rules.js'
-import { PAGES, addModuleSwitch, note, renderSettings, settingControl, settingRow, settingsDialog } from './settings.js'
+import { PAGES, addModuleSwitch, renderSettings, settingControl, settingRow, settingsDialog } from './settings.js'
 
 let events = []
 let state = null
@@ -23,7 +24,15 @@ const songNow = () => {
 /** What Discord shows, or null for nothing, as when paused. */
 function shownSong() {
   if (!enabled.discord || !track.id || !player()?.isPlaying?.()) return null
-  return { ...songNow(), line: config.discordLine, time: config.discordTime, button: config.discordButton }
+  return {
+    ...songNow(),
+    isrc: track.isrc,
+    spotify: spotifyId(),
+    line: config.discordLine,
+    time: config.discordTime,
+    button: config.discordButton,
+    spotifyButton: config.discordSpotify,
+  }
 }
 
 window.verseBroadcast = () => {
@@ -102,12 +111,11 @@ function renderAccounts(fields) {
   }
 }
 
-/** Only what keeps the status from showing. */
-function renderDiscordState(fields) {
-  if (!state) return
-  const { available, connected } = state.discord
-  if (!available) fields.append(note('Not in this build of Verse.'))
-  else if (!connected) fields.append(note('Discord isn’t open, or is still connecting.'))
+/** Below the switch: only what keeps the status from showing. */
+function discordProblem() {
+  if (!enabled.discord || !state) return ''
+  if (!state.discord.available) return 'Not in this build of Verse.'
+  return state.discord.missing ? 'Discord isn’t open on this computer.' : ''
 }
 
 const SETTINGS = {
@@ -121,10 +129,10 @@ const SETTINGS = {
     toggle('Send “now playing”', 'scrobbleNow'),
   ],
   discord: [
-    renderDiscordState,
     choice('“Listening to…” shows', 'discordLine', ['Artist', 'Song', 'Deezer']),
     toggle('Song progress', 'discordTime'),
-    toggle('“Play on Deezer” button', 'discordButton'),
+    toggle('“Listen on Deezer” button', 'discordButton'),
+    toggle('“Listen on Spotify” button', 'discordSpotify'),
   ],
 }
 for (const [heading, id] of [
@@ -132,7 +140,7 @@ for (const [heading, id] of [
   ['Discord', 'discord'],
 ]) {
   PAGES.Sharing.items.push(heading, (fields) => {
-    addModuleSwitch(fields, id, SHARING[id])
+    addModuleSwitch(fields, id, SHARING[id], id === 'discord' && discordProblem())
     if (!enabled[id]) return
     for (const item of SETTINGS[id]) {
       if (typeof item === 'function') item(fields)

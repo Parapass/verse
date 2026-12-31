@@ -57,7 +57,7 @@ function attach({ contents, run, shell }) {
 
       if (told === version) return
       told = version
-      const state = { services: scrobbler.state(), discord: { available: !!id, connected: !!discord?.connected } }
+      const state = { services: scrobbler.state(), discord: { available: !!id, missing: !!discord?.missing } }
       await run(`window.verseBroadcastState?.(${JSON.stringify(state)})`)
     } catch {
     } finally {

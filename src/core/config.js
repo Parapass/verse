@@ -24,6 +24,7 @@ export const DEFAULTS = {
   discordLine: 'Artist',
   discordTime: true,
   discordButton: true,
+  discordSpotify: true,
   numbersAlbums: true,
   numbersPlaylists: true,
   numbersLoved: true,

@@ -13,7 +13,14 @@ const PAGE = `<!doctype html><body style="background:#121216">
 
 /** Runs in the page before Verse: a player whose time the check sets. */
 function prepare() {
-  window.song = { SNG_ID: '5', SNG_TITLE: 'Song', ART_NAME: 'Artist', ALB_TITLE: 'Album', DURATION: '100' }
+  window.song = {
+    SNG_ID: '5',
+    SNG_TITLE: 'Song',
+    ART_NAME: 'Artist',
+    ISRC: 'GBDUW0000059',
+    ALB_TITLE: 'Album',
+    DURATION: '100',
+  }
   window.sound = { currentTime: 0, paused: false, duration: 100 }
   window.dzPlayer = {
     getCurrentSong: () => window.song,
@@ -70,9 +77,9 @@ async function main() {
     { ...service, id: 'lastfm', name: 'Last.fm', ...first },
     { ...service, id: 'scrobblenow', name: 'scrobble.now' },
   ]
-  const tell = (first, connected = false) =>
+  const tell = (first, missing = false) =>
     run(
-      `window.verseBroadcastState(${JSON.stringify({ services: services(first), discord: { available: true, connected } })})`,
+      `window.verseBroadcastState(${JSON.stringify({ services: services(first), discord: { available: true, missing } })})`,
     )
   await tell()
   assert.match(await text(), /Last\.fm\s+Not connected/)
@@ -109,6 +116,9 @@ async function main() {
 
   await toggle('discord')
   await tell({ account: 'me' }, true)
+  assert.match(await text(), /Discord isn’t open/)
+  await tell({ account: 'me' })
+  assert.doesNotMatch(await text(), /Discord isn’t/)
   said = await ask()
   assert.deepEqual([said.share, said.song.album, said.position], [true, 'Album', 79])
   assert.equal(said.song.line, 'Artist')
@@ -116,12 +126,19 @@ async function main() {
     choice.value = 'Song'
     choice.dispatchEvent(new Event('input')) }`)
   assert.equal((await ask()).song.line, 'Song')
-  assert.deepEqual([said.song.time, said.song.button], [true, true])
+  assert.deepEqual([said.song.time, said.song.button, said.song.spotifyButton], [true, true, true])
+  assert.equal(said.song.isrc, 'GBDUW0000059')
   await run(`${root}.querySelector('[data-setting=discordTime] input').click()`)
   assert.equal((await ask()).song.time, false)
   await run(`${root}.querySelector('[data-setting=discordTime] input').click()`)
   await run('window.sound.paused = true')
   assert.equal((await ask()).song, null, 'Nothing while paused')
+  // Every row of Discord's as high, and its controls ending at one line.
+  const rows = await run(`[...${root}.querySelectorAll('#fields > *')].slice(-5).map((row) => {
+    const { height } = row.getBoundingClientRect()
+    return [height, row.lastElementChild?.getBoundingClientRect().right]
+  })`)
+  assert.equal(new Set(rows.map(String)).size, 1, JSON.stringify(rows))
   if (picture) {
     await run(
       `${root}.querySelector('[data-module=discord]').scrollIntoView({ block: '${process.env.PART || 'end'}' })`,

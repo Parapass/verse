@@ -58,11 +58,23 @@ const line = (text) => {
   return cut && cut.padEnd(2, '\u200b')
 }
 
+/** The song on Spotify, or a search for it there while its ID isn't known. */
+function onSpotify({ spotify, isrc, title, artist }) {
+  if (/^[a-zA-Z0-9]{22}$/.test(spotify)) return 'https://open.spotify.com/track/' + spotify
+  const code = /^[A-Z]{2}[A-Z0-9]{3}\d{7}$/.test(isrc)
+  const wanted = code ? 'isrc:' + isrc : `${title} ${artist || ''}`.trim().slice(0, 60)
+  return 'https://open.spotify.com/search/' + encodeURIComponent(wanted)
+}
+
 /** What Discord gets for a song, or null for one without a name. */
 function activity(song, start) {
   if (!line(song?.title)) return null
   // The user's own uploads have negative IDs, and no page on Deezer.
   const page = /^\d+$/.test(song.id) ? 'https://www.deezer.com/track/' + song.id : ''
+  const buttons = [
+    page && song.button !== false && { label: 'Listen on Deezer', url: page },
+    page && song.spotifyButton !== false && { label: 'Listen on Spotify', url: onSpotify(song) },
+  ].filter(Boolean)
   const cover = /^https:\/\/[\w.-]+\.dzcdn\.net\//.test(song.art) ? song.art : ''
   const album = line(song.album)
   const artist = line(song.artists || song.artist)
@@ -73,7 +85,7 @@ function activity(song, start) {
     details: line(song.title),
     ...(artist && { state: artist }),
     ...(page && { details_url: page }),
-    ...(page && song.button !== false && { buttons: [{ label: 'Play on Deezer', url: page }] }),
+    ...(buttons.length && { buttons }),
     ...(cover && { assets: { large_image: cover, ...(album && { large_text: album }) } }),
     ...(song.time !== false && {
       timestamps: { start, ...(song.duration > 0 && { end: start + Math.round(song.duration * 1000) }) },
@@ -94,6 +106,13 @@ function createDiscord({ id, changed = () => {}, where = places, now = Date.now 
   let sent = []
   let later = null
   let nonce = 0
+  /** Whether Discord was looked for, and isn't there or doesn't want this. */
+  let missing = false
+  const setMissing = (next) => {
+    if (missing === next) return
+    missing = next
+    changed()
+  }
 
   function lost(which) {
     if (socket !== which) return
@@ -116,6 +135,7 @@ function createDiscord({ id, changed = () => {}, where = places, now = Date.now 
       const name = paths.shift()
       if (!name) {
         socket = null
+        setMissing(true)
         lookAgain ??= setTimeout(connect, RECONNECT)
         lookAgain.unref?.()
         return
@@ -124,9 +144,12 @@ function createDiscord({ id, changed = () => {}, where = places, now = Date.now 
       let open = false
       const read = reader((kind, data) => {
         if (kind === PING) tried.write(frame(PONG, data))
-        else if (kind === CLOSE) lost(tried)
-        else if (kind === MESSAGE && data.evt === 'READY') {
+        else if (kind === CLOSE) {
+          setMissing(true)
+          lost(tried)
+        } else if (kind === MESSAGE && data.evt === 'READY') {
           ready = true
+          missing = false
           changed()
           update()
         }
@@ -185,8 +208,8 @@ function createDiscord({ id, changed = () => {}, where = places, now = Date.now 
       if (wanted && !socket && !lookAgain) connect()
       update()
     },
-    get connected() {
-      return ready
+    get missing() {
+      return missing
     },
     stop() {
       wanted = null

@@ -92,7 +92,7 @@ To use your own Spicy Lyrics client key (`sl_pk_…`), enter it under **Verse se
 Both are under **Verse settings › Sharing**.
 
 - **Scrobbling:** press **Connect** beside Last.fm or scrobble.now and allow Verse in your browser. A song counts once you've heard half of it, or four minutes, unless you choose otherwise. Plays made offline are sent later. If another app already scrobbles Deezer, such as Pano Scrobbler or Web Scrobbler, turn one of them off, or every play counts twice.
-- **Discord status:** needs the Discord app open on the same computer. It disappears when you pause. Choose whether "Listening to" is followed by the artist, the song or "Deezer".
+- **Discord status:** needs the Discord app open on the same computer. It disappears when you pause. Buttons on it open the song on Deezer and on Spotify, and each can be turned off. Choose whether "Listening to" is followed by the artist, the song or "Deezer".
 
 ## More
 
