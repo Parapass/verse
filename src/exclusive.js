@@ -2,7 +2,7 @@
 // at the song's own sample rate, before the browser converts it. Once an element's
 // sound is taken from it, it cannot be given back, so when this is off it goes to
 // the browser's normal output from here.
-import { withAudioElement } from './audio-element.js'
+import { audioElement, withAudioElement } from './audio-element.js'
 import { enabled, mountModule } from './core/modules.js'
 import { say } from './core/notice.js'
 
@@ -72,7 +72,8 @@ onmessage = ({ data }) => {
 }`
 
 let worker = null
-let audio = null // { element, context, stream, failed } once the sound is taken
+/** Once the sound is taken: { element, context, source, stream, ended, leave, failed }. */
+let audio = null
 let sending = false
 let told = false
 let pausing
@@ -170,62 +171,104 @@ function start() {
   worker.postMessage({ out: port2 }, [port2])
 }
 
+/** Take the sound of `element`, and no more of the one before (audio-element.js). */
 function take(element) {
-  if (audio || !enabled.exclusive) return
+  if (!element || audio?.element === element || !enabled.exclusive) return
+  const before = audio
+  quieted.delete(element)
   // Without a sink: opening the device here would keep it busy for a while.
-  const context = new AudioContext({ sinkId: { type: 'none' } })
+  const context = before?.context || new AudioContext({ sinkId: { type: 'none' } })
   // Lets the page read sound that comes from another site.
   element.crossOrigin = 'anonymous'
-  context.createMediaElementSource(element).connect(context.destination)
+  const source = context.createMediaElementSource(element)
+  source.connect(context.destination)
   const stream = element.captureStream()
-  audio = { element, context, stream }
-  stream.addEventListener('addtrack', read)
+  const leave = new AbortController()
+  const { signal } = leave
+  audio = { element, context, source, stream, leave, ended: false, failed: before?.failed }
+  stream.addEventListener('addtrack', read, { signal })
 
-  let ended = false
-  element.addEventListener('ended', () => {
-    ended = true
-    if (sending) worker.postMessage('ended')
-  })
+  element.addEventListener(
+    'ended',
+    () => {
+      audio.ended = true
+      if (sending) worker.postMessage('ended')
+    },
+    { signal },
+  )
   const flush = () => {
-    if (!ended && sending) worker.postMessage('flush')
-    ended = false
+    if (!audio.ended && sending) worker.postMessage('flush')
+    audio.ended = false
   }
-  element.addEventListener('seeking', flush)
-  element.addEventListener('emptied', flush)
-  element.addEventListener('playing', () => {
-    clearTimeout(pausing)
-    if (enabled.exclusive && !audio.failed) send(true)
-  })
-  element.addEventListener('pause', () => {
-    clearTimeout(pausing)
-    pausing = setTimeout(() => element.paused && send(false), PAUSE)
-  })
-  route()
+  element.addEventListener('seeking', flush, { signal })
+  element.addEventListener('emptied', flush, { signal })
+  element.addEventListener(
+    'playing',
+    () => {
+      clearTimeout(pausing)
+      if (enabled.exclusive && !audio.failed) send(true)
+    },
+    { signal },
+  )
+  element.addEventListener(
+    'pause',
+    () => {
+      clearTimeout(pausing)
+      pausing = setTimeout(() => audio.element.paused && send(false), PAUSE)
+    },
+    { signal },
+  )
+
+  if (!before) return route()
+  clearTimeout(pausing)
+  before.leave.abort()
+  before.source.disconnect()
+  // A song that is over is played to its end, one that was skipped is not.
+  if (sending && !before.ended) worker.postMessage('flush')
+  read()
 }
 
 // Deezer loads the next song in an element that never plays. The browser opens the
 // sound device for it all the same, unless it is muted, and that keeps it in use.
 const media = HTMLMediaElement.prototype
 const { load } = media
+const src = Object.getOwnPropertyDescriptor(media, 'src')
+/** Muted by this. Once Deezer moves on to one, it is muted only if the user wants that. */
+const quieted = new WeakSet()
+function quiet(element) {
+  if (element.isConnected || element.autoplay || element.muted || element === audio?.element) return
+  element.muted = true
+  quieted.add(element)
+  element.addEventListener('play', () => quieted.has(element) && (element.muted = false), { once: true })
+}
+/** A song of another kind of file is loaded by its address alone. */
+const quietSrc = {
+  ...src,
+  set(value) {
+    if (audio) quiet(this)
+    src.set.call(this, value)
+  },
+}
 function loadQuietly() {
-  if (!this.isConnected && !this.autoplay && !this.muted && this !== audio?.element) {
-    this.muted = true
-    this.addEventListener('play', () => (this.muted = false), { once: true })
-  }
+  quiet(this)
   return load.call(this)
 }
 
 mountModule('exclusive', () => {
   if (!window.verseExclusive) return
   media.load = loadQuietly
+  Object.defineProperty(media, 'src', quietSrc)
   told = false
   if (!worker) start()
-  if (audio) {
-    audio.failed = false
-    route()
-  } else withAudioElement(take)
+  if (audio) audio.failed = false
+  // It may be another one than when this was turned off.
+  take(audioElement())
+  const unfollow = withAudioElement(take)
+  if (audio) route()
   return () => {
     media.load = load
+    Object.defineProperty(media, 'src', src)
+    unfollow()
     clearTimeout(pausing)
     // `enabled` changes before this runs.
     route()
