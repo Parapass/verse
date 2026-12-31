@@ -63,7 +63,7 @@ async function main() {
   await run(`(${hear})(60)`)
   assert.equal(await ask(), null, 'Off until turned on')
   await run(`document.querySelector('[aria-label="Verse settings"]').click()
-    ;[...${root}.querySelectorAll('#prefs nav button')].find((each) => each.textContent === 'Tweaks').click()`)
+    ;[...${root}.querySelectorAll('#prefs nav button')].find((each) => each.textContent === 'Sharing').click()`)
   await toggle('scrobble')
   const service = { available: true, account: '', waiting: 0, connecting: false, problem: '' }
   const services = (first) => [

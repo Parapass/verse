@@ -41,20 +41,20 @@ export const TWEAKS = {
       'Tracks played and minutes listened on your profile, for all time or the last days.',
     ],
   ],
-  Sharing: [
-    [['scrobble'], 'Scrobbling', 'Adds what you play to Last.fm and scrobble.now.'],
-    [
-      ['discord'],
-      'Discord status',
-      'Shows friends the song you’re listening to, with its cover and time, while Discord is open on this computer.',
-    ],
-  ],
   Other: [
     [
       ['top', 'links', 'copyright', 'rail'],
       'Small improvements',
       'More top tracks on artist pages, direct share links, © and ℗ symbols, and a scrollbar that ends above the player.',
     ],
+  ],
+}
+/** What tells others what the user plays. On the Sharing page, apart from the tweaks. */
+export const SHARING = {
+  scrobble: ['Scrobbling', 'Adds what you play to Last.fm and scrobble.now.'],
+  discord: [
+    'Discord status',
+    'Shows friends the song you’re listening to, with its cover and time, while Discord is open on this computer.',
   ],
 }
 const TWEAK_IDS = new Set(Object.values(TWEAKS).flatMap((group) => group.flatMap(([ids]) => ids)))
@@ -72,7 +72,7 @@ export function createModules(storage) {
   const saved = readFlags()
   /** Each switch as the user set it, and whether the module runs. */
   const switches = Object.fromEntries(
-    [...Object.keys(MODULE_SPECS), ...TWEAK_IDS].map((id) => [
+    [...Object.keys(MODULE_SPECS), ...Object.keys(SHARING), ...TWEAK_IDS].map((id) => [
       id,
       typeof saved[id] === 'boolean' ? saved[id] : !MODULES_OFF.has(id),
     ]),

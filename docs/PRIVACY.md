@@ -20,7 +20,7 @@ Deezer's own lyrics are asked for as a signed-out visitor, with the song's ID an
 
 ## Last.fm, scrobble.now and Discord
 
-Nothing goes to these until you turn on Scrobbling or Discord status under Tweaks.
+Nothing goes to these until you turn on Scrobbling or Discord status under Sharing in Verse's settings.
 
 Last.fm and scrobble.now, if you connect them, get the title, artist, album and length of what you play, and when. The sign-in and plays that are still to be sent are in `scrobbling.json` in Verse's settings folder on your computer. Disconnecting deletes them. What a service already has stays there.
 

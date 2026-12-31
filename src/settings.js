@@ -17,6 +17,7 @@ export const PAGES = {
   Lyrics: { when: () => enabled.lyrics, items: [] },
   Appearance: { items: [] },
   Tweaks: { when: () => enabled.tweaks, items: [renderTweaks] },
+  Sharing: { items: [] },
   Modules: { items: [renderModuleSettings, 'Reset', renderResetSettings] },
 }
 let settingsPage = 'Lyrics'
@@ -67,12 +68,6 @@ function addSwitches(fields, specs) {
   for (const [id, [label, description]] of Object.entries(specs)) addModuleSwitch(fields, id, label, description)
 }
 
-/** More rows below a tweak's switch while it is on, by the tweak's name. */
-export const TWEAK_ROWS = {
-  listening: (fields) =>
-    fields.append(settingControl({ key: 'listening', type: 'choice', label: 'Show', options: RANGE_NAMES })),
-}
-
 function renderTweaks(fields) {
   for (const [heading, group] of Object.entries(TWEAKS)) {
     // Only where app/exclusive.cjs works.
@@ -80,7 +75,8 @@ function renderTweaks(fields) {
     if (shown.length) fields.append(h('h3', { textContent: heading }))
     for (const [ids, label, description] of shown) {
       addModuleSwitch(fields, ids, label, description)
-      if (enabled[ids[0]]) TWEAK_ROWS[ids[0]]?.(fields)
+      if (ids[0] === 'listening' && enabled.listening)
+        fields.append(settingControl({ key: 'listening', type: 'choice', label: 'Show', options: RANGE_NAMES }))
     }
   }
 }

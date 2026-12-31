@@ -1,10 +1,11 @@
-// Scrobbling and the Discord status (tweaks `scrobble` and `discord`). This says what is
+// Scrobbling and the Discord status (modules `scrobble` and `discord`). This says what is
 // heard; app/broadcast.cjs asks for it, and sends it.
 import { h } from '../shared/util.js'
 import { player, track } from './core/app.js'
+import { SHARING } from './core/module-flags.js'
 import { enabled, mountModule } from './core/modules.js'
 import { watchPlays } from './plays.js'
-import { TWEAK_ROWS, note, renderSettings, settingRow, settingsDialog } from './settings.js'
+import { PAGES, addModuleSwitch, note, renderSettings, settingRow, settingsDialog } from './settings.js'
 
 /** As Last.fm has it: a song counts after half of it or four minutes, from 30 seconds on. */
 const SHORTEST = 30
@@ -74,7 +75,7 @@ function about({ available, account, waiting, connecting, problem }) {
   return `Connected as ${account}.` + (waiting ? ` ${plays} to send.` : '')
 }
 
-TWEAK_ROWS.scrobble = (fields) => {
+function renderScrobbling(fields) {
   for (const service of state?.services || []) {
     const { id, available, account, connecting } = service
     const type = account || connecting ? 'disconnect' : 'connect'
@@ -94,11 +95,19 @@ TWEAK_ROWS.scrobble = (fields) => {
     fields.append(settingRow(service.name, status, ...(available ? [button] : [])))
   }
 }
-TWEAK_ROWS.discord = (fields) => {
+function renderDiscord(fields) {
   if (state) {
     const { available, connected } = state.discord
     fields.append(
       note(!available ? 'Not in this build of Verse.' : connected ? 'Connected to Discord.' : 'Waiting for Discord.'),
     )
   }
+}
+
+const renderers = { scrobble: renderScrobbling, discord: renderDiscord }
+for (const [id, [label, description]] of Object.entries(SHARING)) {
+  PAGES.Sharing.items.push((fields) => {
+    addModuleSwitch(fields, id, label, description)
+    if (enabled[id]) renderers[id](fields)
+  })
 }
