@@ -22,7 +22,7 @@ const SDK = `
       window.fixture = answer
       return { results: answer.text ? [{ id: 'x'.repeat(22), tier: 'exact' }] : [] }
     },
-    getLyrics: async () => window.fixture.still ? {
+    getLyrics: async (id) => /^r/.test(id) ? fetch('https://fixture.test/linked').then((response) => response.json()) : window.fixture.still ? {
       Type: 'Static', source: 'apple_music', SongWriters: ['Writer'],
       Lines: window.fixture.text.split('|').map((Text) => ({ Text })),
     } : ({
@@ -71,6 +71,11 @@ function respond(request) {
     })
   }
 
+  if (pathname === '/linked') {
+    asked.push('linked')
+    const Content = answers.linked ? [{ StartTime: 0, EndTime: 9, Text: answers.linked }] : []
+    return json({ source: 'apple_music', Content })
+  }
   if (hostname === 'fixture.test') {
     asked.push('spicy')
     return json({ text: answers.text, broken: answers.broken, still: answers.still })
@@ -379,6 +384,46 @@ async function main() {
   step('this song: as the others', await control(`choose('')`), 'By the community')
   await order('spicy,apple,deezer')
   answers.red = ''
+
+  // A Spotify track of the user's choice, for this song only.
+  await clear()
+  await open()
+  const REMIX = 'r'.repeat(22)
+  const linkTo = (text) =>
+    control(`{
+      const row = root.querySelector('#fields input[aria-label="Spotify link"]')
+      row.value = ${JSON.stringify(text)}
+      row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+    }`)
+  const rows = () =>
+    run(`(() => {
+      const root = document.querySelector('#verse-root').shadowRoot
+      const row = root.querySelector('#fields input[aria-label="Spotify link"]').parentElement
+      const others = !!root.querySelector('#fields select[aria-label="Preferred source"]')
+      return [row.querySelector('[role=status]').textContent, row.querySelectorAll('button').length, others]
+    })()`)
+  answers.linked = 'The remix'
+  step('not a track: nothing changes', await linkTo('https://open.spotify.com/album/' + REMIX), 'By the community')
+  step('and it says so', await rows(), ['That is not a link to a Spotify track.', 1, true])
+  asked.length = 0
+  step('a linked track', await linkTo(`https://open.spotify.com/track/${REMIX}?si=1`), 'The remix')
+  step('only that one was asked for', asked, ['linked'])
+  step('it can be removed, and has one source', await rows(), ['', 2, false])
+  if (process.env.PICTURE) {
+    await run(`document.querySelector('#verse-root').shadowRoot.querySelector('#fields .offset').scrollIntoView()`)
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    require('node:fs').writeFileSync(process.env.PICTURE, (await win.webContents.capturePage()).toPNG())
+  }
+  step('kept', await open(), { shown: 'The remix', asked: [] })
+  answers.linked = ''
+  await clear()
+  step(
+    'no sync there: nothing else instead',
+    (await open()).shown,
+    'No synced lyrics for the linked Spotify trackRetry',
+  )
+  step('removed: as before', await press('Lyrics', 'Remove'), { shown: 'By the community', asked: ['spicy'] })
+  step('the link is gone', await run(`localStorage.getItem('verse.spotify.1')`), null)
 
   // No lyrics anywhere.
   await clear()

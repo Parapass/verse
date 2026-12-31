@@ -1,6 +1,7 @@
 // The Lyrics page, and the buttons above the lyrics that import, refetch and remove them.
 import { lyricsSettings, range, savedLyricsControls } from '../shared/settings.js'
 import { SOURCES, allSources, isSourceOn } from '../shared/sources.js'
+import { spotifyTrack } from '../shared/spicy.js'
 import { parseTTML } from '../shared/ttml.js'
 import { clamp, h } from '../shared/util.js'
 import { emit, setSongOffset, songKey, songOffset, track } from './core/app.js'
@@ -162,6 +163,7 @@ function renderSongSettings(fields) {
 
   const key = songKey('ttml', id)
   if (!localStorage.getItem(key)) {
+    const link = localStorage.getItem(songKey('spotify', id))
     const prefer = h('select', { 'aria-label': 'Preferred source' })
     prefer.add(new Option('Default', ''))
     for (const [kind, [label]] of Object.entries(SOURCES)) prefer.add(new Option(label, kind))
@@ -171,7 +173,9 @@ function renderSongSettings(fields) {
       else localStorage.removeItem(songKey('source', id))
       if (track.id === id) loadLyrics()
     }
-    fields.append(settingRow('Preferred source', '', prefer))
+    // A linked track has the lyrics it has.
+    if (!link) fields.append(settingRow('Preferred source', '', prefer))
+    fields.append(linkRow(id, link))
     return
   }
   const remove = button('Remove', () => {
@@ -180,6 +184,34 @@ function renderSongSettings(fields) {
     renderSettings()
   })
   fields.append(settingRow('Imported lyrics', '', remove))
+}
+
+/** The Spotify track to take this song's lyrics from, for when Verse finds the sync of
+ *  another version. */
+function linkRow(id, link) {
+  const input = h('input', {
+    type: 'text',
+    placeholder: 'open.spotify.com/track/…',
+    value: link || '',
+    autocomplete: 'off',
+    spellcheck: false,
+    'aria-label': 'Spotify link',
+  })
+  const state = h('span', { role: 'status' })
+  const keep = (track) => {
+    if (track) localStorage.setItem(songKey('spotify', id), track)
+    else localStorage.removeItem(songKey('spotify', id))
+    loadLyrics()
+    renderSettings()
+  }
+  const save = () => {
+    const track = spotifyTrack(input.value)
+    if (track) keep(track)
+    else state.textContent = 'That is not a link to a Spotify track.'
+  }
+  input.onkeydown = (event) => event.key === 'Enter' && save()
+  const remove = link ? [button('Remove', () => keep(''))] : []
+  return settingRow('Spotify link', state, input, button('Save', save), ...remove)
 }
 
 /** Import a TTML file as the current song's local lyrics. Resolves to null when

@@ -32,6 +32,7 @@ function clean(query) {
     isrc: text(query?.isrc),
     duration: Number(query?.duration) || 0,
   }
+  if (/^[a-zA-Z0-9]{22}$/.test(text(query?.spotify))) track.spotify = query.spotify
   if (Array.isArray(query?.wanted)) track.wanted = query.wanted.filter((kind) => kind === 'spicy' || kind === 'apple')
   return track.title && track.artist && Number.isSafeInteger(query.id) ? track : null
 }

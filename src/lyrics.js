@@ -167,10 +167,12 @@ export function loadLyrics(fresh = false) {
   const { art, artists, ...query } = track
   const isrc = songIsrc(query.id)
   order = sources()
+  // Lyrics of the Spotify track that the user linked, whatever their source.
+  const link = localStorage.getItem(songKey('spotify')) || ''
   const spicy = order.some((kind) => kind !== 'deezer')
-  const looking = { message: order[0] === 'spicy' ? 'Checking Spicy Lyrics…' : 'Looking for lyrics…' }
+  const looking = { message: link || order[0] === 'spicy' ? 'Checking Spicy Lyrics…' : 'Looking for lyrics…' }
   const ask = () => {
-    lyricsRequest = { ...query, fresh, order }
+    lyricsRequest = { ...query, fresh, order, spotify: link }
     translations.ask(isrc, String(query.id))
   }
   pendingId = query.id
@@ -181,11 +183,12 @@ export function loadLyrics(fresh = false) {
   }
   lyricsCache.get(String(query.id)).then((saved) => {
     if (load !== generation || !enabled.lyrics) return
-    if (!saved || !order.includes(sourceKind(saved.data))) {
+    const fits = saved && (saved.data.link || '') === link && (link || order.includes(sourceKind(saved.data)))
+    if (!fits) {
       ask()
       return render(looking)
     }
-    const due = lyricsDue(saved, spicy && (validKey(clientKey()) || hasServerKey()), Date.now(), order)
+    const due = lyricsDue(saved, spicy && (validKey(clientKey()) || hasServerKey()), Date.now(), link ? null : order)
     if (due) checking = { source: saved.data.source, text: JSON.stringify(saved.data.rows) }
     else pendingId = ''
     const red = cachedLrcRed(saved, useDeezer)

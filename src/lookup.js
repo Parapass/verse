@@ -54,10 +54,10 @@ async function askServer(track, wanted) {
   if (!track.fresh) await serverKnown
   if (!globalThis.verseSpicyServer || !(serverKey || track.fresh)) return { unkeyed: true }
   const id = ++lastId
-  const { title, artist, isrc, duration } = track
+  const { title, artist, isrc, duration, spotify } = track
   const data = await new Promise((resolve) => {
     waiting.set(id, resolve)
-    queue.push({ id, title, artist, isrc: String(isrc || ''), duration, wanted })
+    queue.push({ id, title, artist, isrc: String(isrc || ''), duration, spotify, wanted })
     setTimeout(() => globalThis.verseSpicyReceive(id, { failed: true, message: '' }), 100000)
   })
   if (!data.failed) serverKey = !data.unkeyed
@@ -226,8 +226,15 @@ let spicyPaused = 0
 const EARLY = 4000
 const EARLY_FIRST = 10000
 /** The lyrics for `track` from the first source in `track.order` (sources.js) that
- *  has them; `early` may get some to show before that. */
+ *  has them; `early` may get some to show before that. With a Spotify track of the
+ *  user's choice (`track.spotify`) only that one's will do. */
 export async function fetchLyrics(track, isCurrent = () => true, early = () => {}) {
+  if (track.spotify) {
+    const data = await askSpicy(track, isCurrent, ['spicy', 'apple'])
+    return data.failed && !data.message
+      ? { ...data, message: 'Can’t load lyrics right now. Check your connection, then retry.' }
+      : data
+  }
   const order = track.order || sourcesFor(DEFAULTS)
   const paused = !track.fresh && Date.now() < spicyPaused
   const known = activeClient?.verified || !validKey(clientKey())

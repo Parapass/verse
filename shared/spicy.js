@@ -31,6 +31,16 @@ function backgroundPart(group) {
   }
 }
 const spotifyId = (...ids) => ids.find((id) => /^[a-zA-Z0-9]{22}$/.test(id || ''))
+/** The ID in a link to a track on Spotify, a spotify: address or an ID by itself, else ''. */
+export function spotifyTrack(text) {
+  const link =
+    /^(?:(?:https?:\/\/)?open\.spotify\.com\/(?:intl-[a-z-]+\/)?track\/|spotify:track:)?([a-zA-Z0-9]{22})(?:[/?#].*)?$/
+  return (
+    String(text || '')
+      .trim()
+      .match(link)?.[1] || ''
+  )
+}
 /** The text of lyrics that have no times at all, with '' between verses. */
 function unsyncedLines(body) {
   if (body.Type !== 'Static' || !Array.isArray(body.Lines)) return []
@@ -87,12 +97,17 @@ const notFound = (error) =>
  *  `status` or `code`. Only those in `messages` are worth telling the user,
  *  and only when Deezer has no lyrics either (bestLyrics). Without a sync the
  *  answer still has the song's Spotify ID as `spotify`, '' when not found, and
- *  the text as `lines` when that is there without times. */
+ *  the text as `lines` when that is there without times.
+ *  `track.spotify` is a track the user picked instead: nothing is searched then, any
+ *  sync of that track will do, and the answer has its ID as `link` too. */
 export async function lookup(track, client, messages = {}, wanted = ['spicy', 'apple']) {
-  let spotify
+  const link = spotifyId(track.spotify)
+  if (link) wanted = ['spicy', 'apple']
+  let spotify = link
   /** Lyrics without times, for when nobody has a sync. */
   let unsynced
-  try {
+  /** Where to look, best first. */
+  async function find() {
     const params = { title: track.title, artist: track.artist }
     if (track.duration > 0) params.duration = Number(track.duration)
     const isrc = String(track.isrc || '')
@@ -110,6 +125,10 @@ export async function lookup(track, client, messages = {}, wanted = ['spicy', 'a
     const sameIsrc = results.find((result) => hasIsrc && result.ids?.isrc === isrc)
     spotify = spotifyId(ids[0], sameIsrc?.id) || ''
     if (hasIsrc && (!match || match.ids?.isrc !== isrc)) ids.splice(1, 0, isrc)
+    return ids
+  }
+  try {
+    const ids = link ? [link] : await find()
     if (!wanted.length) return { missing: true, message: '', spotify }
     /** Lower is better. Apple Music goes before others of its kind. */
     const rank = (data) => 2 * wanted.indexOf(sourceKind(data)) + !['spicy_lyrics', 'apple_music'].includes(data.source)
@@ -126,7 +145,8 @@ export async function lookup(track, client, messages = {}, wanted = ['spicy', 'a
       }
       if (!body) continue
       const data = normalize(body)
-      data.spotify = spotifyId(data.spotify, id)
+      data.spotify = link || spotifyId(data.spotify, id)
+      if (link) data.link = link
       if (!wanted.includes(sourceKind(data))) continue
       if (!data.rows.length) {
         const { lines, writers, source, credits } = data
@@ -137,6 +157,8 @@ export async function lookup(track, client, messages = {}, wanted = ['spicy', 'a
       if (!fallback || rank(data) < rank(fallback)) fallback = data
     }
     if (fallback) return fallback
+    if (link)
+      return { ...unsynced, missing: true, message: 'No synced lyrics for the linked Spotify track.', spotify, link }
     const message = !ids.length ? 'No exact track match on Spicy Lyrics.' : 'No sync found on Spicy Lyrics.'
     return { ...unsynced, missing: true, message, spotify }
   } catch (error) {
