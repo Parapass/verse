@@ -52,9 +52,14 @@ function seekTo(row) {
 
 /** The last lyrics shown, to redraw when a display option changes. */
 let lastLyrics = null
+/** The song they are for. */
+let lyricsOf = ''
+/** The playing song's ID on Spotify, once it came with the lyrics. */
+export const spotifyId = () => (lyricsOf && lyricsOf === track.id && lastLyrics?.spotify) || ''
 
 function render(data = {}, keep = false) {
   lastLyrics = data
+  lyricsOf = track.id
   renderCredits(data)
   renderSource(data)
   // Imported lyrics come first, so they have to go before anything is fetched.

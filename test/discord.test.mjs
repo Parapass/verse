@@ -21,7 +21,13 @@ test('Discord: a song looks as Spotify’s does', () => {
   assert.deepEqual([shown.details, shown.state], [song.title, 'Daft Punk'])
   assert.deepEqual(shown.assets, { large_image: song.art, large_text: 'Discovery' })
   assert.deepEqual(shown.timestamps, { start: 1000, end: 225000 })
-  assert.deepEqual(shown.buttons, [{ label: 'Play on Deezer', url: 'https://www.deezer.com/track/3135556' }])
+  assert.deepEqual(shown.buttons, [
+    { label: 'Listen on Deezer', url: 'https://www.deezer.com/track/3135556' },
+    {
+      label: 'Listen on Spotify',
+      url: 'https://open.spotify.com/search/' + encodeURIComponent(song.title + ' ').replace(/%20$/, ''),
+    },
+  ])
 })
 
 test('Discord: the user’s own songs have no link, and names have the length it takes', () => {
@@ -43,9 +49,25 @@ test('Discord: what follows “Listening to” is the user’s choice', () => {
 })
 
 test('Discord: the time and the button can be left out', () => {
-  const shown = activity({ ...song, time: false, button: false }, 0)
+  const shown = activity({ ...song, time: false, button: false, spotifyButton: false }, 0)
   assert.deepEqual([shown.timestamps, shown.buttons], [undefined, undefined])
   assert.ok(shown.details_url)
+})
+
+test('Discord: the Spotify button opens the song, or looks for it', () => {
+  const link = (more) => activity({ ...song, button: false, ...more }, 0).buttons[0].url
+  const isrc = 'GBDUW0000059'
+  assert.equal(link({ isrc }), 'https://open.spotify.com/search/isrc%3AGBDUW0000059')
+  assert.equal(link({ isrc, spotify: 'a'.repeat(22) }), 'https://open.spotify.com/track/' + 'a'.repeat(22))
+  assert.equal(link({ isrc: 'x', title: 'A/B', artist: 'C' }), 'https://open.spotify.com/search/A%2FB%20C')
+})
+
+test('Discord: says when it isn’t there, but not before it was needed', (t) => {
+  const discord = createDiscord({ id: '1', where: () => [] })
+  t.after(() => discord.stop())
+  assert.equal(discord.missing, false)
+  discord.show(song, 0)
+  assert.equal(discord.missing, true)
 })
 
 test('Discord: where it listens', () => {
@@ -95,7 +117,7 @@ test('Discord: shows a song, moves with it, and goes when it is paused', async (
   const { cmd, args } = got[1][1]
   assert.deepEqual([cmd, args.pid], ['SET_ACTIVITY', process.pid])
   assert.equal(args.activity.timestamps.start, 990_000)
-  assert.equal(discord.connected, true)
+  assert.equal(discord.missing, false)
 
   // As time goes on there is nothing new to tell, but a jump is.
   time += 5000
