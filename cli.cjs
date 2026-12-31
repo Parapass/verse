@@ -24,6 +24,8 @@ const assets = [
   'app/verification.cjs',
   'app/exclusive.cjs',
   'app/exclusive-preload.cjs',
+  'app/update.cjs',
+  'dist/version.json',
   'dist/spicy.cjs',
   'app/renderer.cjs',
   'app/providers.cjs',

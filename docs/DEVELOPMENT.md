@@ -23,6 +23,12 @@ On Linux with the system package, Verse makes a Deezer shortcut for your user an
 
 `install.sh` and `install.ps1` download the release, and Node.js if needed, into a `verse-installer` folder in the user's data folder, and run `cli.cjs` from there. `npm pack && node checks/install.mjs` tests them. On a Mac, `node checks/mac.mjs /path/to/Deezer.app` tries a copy of the real app. The release also works with `npm install --global`, which adds a `verse` command.
 
+## How it updates
+
+`app/update.cjs` asks GitHub for the latest release. The Update button downloads its package, checks it against the SHA-256 GitHub has for it, starts the `installer/apply.cjs` in it and closes Deezer. That installs the new version and opens Deezer again, with Deezer's own Electron as Node.js. If it fails, Deezer opens with the version there was, which tells why.
+
+Installed versions call `installer/apply.cjs` of releases to come, so keep what it takes. `npm pack && node checks/update.mjs /path/to/Deezer.app` (or the folder of `Deezer.exe`) tries it on a copy of the real app.
+
 ## Provider names
 
 `providers.json` names the distributors shown in Track details. Verse downloads it from this repository at startup, so it has to stay where it is, and never uploads your own names. `npm run providers:sync` copies those into a checkout.

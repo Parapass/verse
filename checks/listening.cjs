@@ -10,7 +10,7 @@ const picture = process.argv.find((arg) => arg.endsWith('.png'))
 
 const PAGE = `<!doctype html><body style="background:#121216;color:#fff;font-family:sans-serif">
 <div class="page-topbar"><button aria-label="Notifications"></button><div data-testid="topbar-profile"></div></div>
-<main id="page_content"><div id="page_profile"><div class="profile-header-info"><h1>Tester</h1></div></div></main>
+<main id="page_content"><div id="page_profile"><div><div class="profile-header-info"><h1>Tester</h1></div></div><div id="actions"></div></div></main>
 <div id="page_player"></div>`
 
 const ACCOUNT = {
@@ -71,7 +71,23 @@ async function exercise(reloaded) {
   choose('Last 2 weeks')
   await wait('two weeks', () => shows('12', '40'))
 
+  // The share button, on one's own profile and beside Follow on another's.
+  const share = () => document.querySelector('#actions > .verse-share')
+  await wait('the share button', share)
+  let copied = ''
+  navigator.clipboard.writeText = async (text) => void (copied = text)
+  share().click()
+  await wait('the link of this profile', () => copied === 'https://www.deezer.com/profile/7')
+  history.pushState(null, '', '/us/profile/8')
+  document.querySelector('#actions').innerHTML = '<button>Follow</button>'
+  await wait('it is after Follow, on another profile', () => share()?.previousElementSibling?.textContent === 'Follow')
+  share().click()
+  await wait('the link of the other profile', () => copied === 'https://www.deezer.com/profile/8')
+  history.pushState(null, '', '/us/profile/7')
+  document.querySelector('#actions').textContent = ''
+
   toggle('profile').click()
+  await wait('no share button without profile extras', () => !share())
   await wait('listening time without profile extras', () => box() && !document.querySelector('.verse-account'))
   toggle('profile').click()
   await wait('profile extras above it again', () => box().previousElementSibling?.matches('.verse-account'))

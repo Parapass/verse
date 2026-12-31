@@ -1,6 +1,6 @@
 # Privacy
 
-What Verse sends to others to show lyrics. Verse has no server of its own and collects nothing.
+What Verse sends to others, mostly to show lyrics. Verse has no server of its own and collects nothing.
 
 ## Spicy Lyrics
 
@@ -17,5 +17,9 @@ Saved lyrics from Spicy Lyrics are deleted from your device 30 days after they w
 ## Deezer and lrc.red
 
 Deezer's own lyrics are asked for as a signed-out visitor, with the song's ID and your language. Translations and Apple Music's lyrics from lrc.red are asked for with the song's ISRC. Both see your IP address, like any website.
+
+## GitHub
+
+While Deezer is open, Verse asks GitHub every six hours whether there is a new version, and downloads it when you press Update. It gets the names of distributors from there too. GitHub sees your IP address, and nothing about you or your music is sent.
 
 Verse isn't directed at children.

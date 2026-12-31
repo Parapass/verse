@@ -16,6 +16,8 @@ const ICON_PATHS = {
   star: 'M12 4.1L14.06 9.17L19.51 9.56L15.33 13.08L16.64 18.39L12 15.5L7.36 18.39L8.67 13.08L4.49 9.56L9.94 9.17z',
   copy: 'M9 9h10.33v10.33H9zM15 9V4.67H4.67V15H9',
   pencil: 'M4.9 19.1l1-4L16 5l3 3L8.9 18.1zM13.7 7.3l3 3',
+  update: 'M19.33 12a7.33 7.33 0 0 1-13.4 4.1M4.67 12a7.33 7.33 0 0 1 13.4-4.1M18.33 4.3v3.9h-3.9M5.67 19.7v-3.9h3.9',
+  share: 'M13.5 4.67h5.83v5.83M19.33 4.67L11 13M10 6H4.67v13.33H18V14',
 }
 export const icon = (name) =>
   `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.33"><path d="${ICON_PATHS[name] || ICON_PATHS.star}"/></svg>`

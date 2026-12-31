@@ -5,6 +5,7 @@ const icon = process.platform === 'linux' ? require('./appicon.cjs') : null
 const spicy = require('./spicy.cjs')
 const identify = require('./verification.cjs')
 const exclusive = require('./exclusive.cjs')
+const update = require('./update.cjs')
 require('./window.cjs')
 
 exclusive.listen(ipcMain)
@@ -15,9 +16,12 @@ app.on('web-contents-created', (_event, contents) => {
   exclusive.attach(contents.session)
 
   let quiet
+  let stopUpdates
   const stop = () => {
     quiet?.()
     quiet = null
+    stopUpdates?.()
+    stopUpdates = null
   }
 
   contents.on('did-start-navigation', (_e, _url, inPage, main) => {
@@ -59,5 +63,6 @@ app.on('web-contents-created', (_event, contents) => {
     const run = (js) => contents.executeJavaScript("location.origin==='https://www.deezer.com' ? (" + js + ') : null')
 
     if (process.platform === 'linux') quiet = spicy.attach(contents, run)
+    stopUpdates = update.attach({ app, contents, run })
   })
 })

@@ -1,4 +1,5 @@
 // Bundles src/ and shared/ into dist/verse.js, the script Deezer's page gets.
+import { readFileSync, writeFileSync } from 'node:fs'
 import { build } from 'esbuild'
 
 await build({
@@ -20,3 +21,7 @@ await build({
   format: 'cjs',
   platform: 'node',
 })
+
+// Which version this is, for the Update button (app/update.cjs).
+const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
+writeFileSync('dist/version.json', JSON.stringify({ version }))

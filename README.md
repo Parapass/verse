@@ -24,7 +24,7 @@ Verse adds synced lyrics, a Now Playing sidebar and other improvements to the De
 | Real release dates      | Shows an album's own release date, not the original one                       |
 | New releases right away | Checks for new music from artists you follow more often                       |
 | Local songs             | Uploads M4A files, and adds covers to your songs on this device               |
-| Profile extras          | Shows your plan and country on your profile, and changes your picture         |
+| Profile extras          | Your plan and country on your profile, a new picture, and links to profiles   |
 | Listening time          | Shows tracks and minutes on your profile, for all time or a shorter period    |
 | Small improvements      | More top tracks, direct share links, © and ℗ symbols, and a shorter scrollbar |
 
@@ -46,7 +46,7 @@ irm https://raw.githubusercontent.com/Parapass/verse/main/install.ps1 | iex
 
 Then open Deezer as usual. The gear in the top bar opens Verse settings.
 
-Run the same line again to update Verse, or to put it back after a Deezer update. The scripts ([Linux and macOS](install.sh), [Windows](install.ps1)) use your Node.js 22 or later, or download a copy just for Verse.
+When there is a new version, an **Update** button shows beside the gear. It installs the new version and restarts Deezer. Versions up to 0.7.2 don't have it: run the same line again to update those, or to put Verse back after a Deezer update. The scripts ([Linux and macOS](install.sh), [Windows](install.ps1)) use your Node.js 22 or later, or download a copy just for Verse.
 
 ### Uninstall
 

@@ -10,6 +10,7 @@ import { updatePlayingFrom } from './playing-from.js'
 import { qualityLabel, updateQuality } from './quality.js'
 import { openSettings } from './settings.js'
 import { hadBar, layout, openSidebar, setView } from './sidebar.js'
+import { placeUpdateButton } from './update.js'
 
 export const playerButtons = {}
 for (const [name, title] of Object.entries({
@@ -206,6 +207,7 @@ function placeTopbarButton() {
   } else if (!topbar.contains(topbarButton)) {
     topbar.append(topbarButton)
   }
+  placeUpdateButton(topbarButton)
 }
 
 on('view', () => {
