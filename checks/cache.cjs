@@ -22,7 +22,10 @@ const SDK = `
       window.fixture = answer
       return { results: answer.text ? [{ id: 'x'.repeat(22), tier: 'exact' }] : [] }
     },
-    getLyrics: async () => ({
+    getLyrics: async () => window.fixture.still ? {
+      Type: 'Static', source: 'apple_music', SongWriters: ['Writer'],
+      Lines: window.fixture.text.split('|').map((Text) => ({ Text })),
+    } : ({
       source: 'spicy_lyrics',
       Content: [{ StartTime: 0, EndTime: 9, Text: window.fixture.text }],
     }),
@@ -70,7 +73,7 @@ function respond(request) {
 
   if (hostname === 'fixture.test') {
     asked.push('spicy')
-    return json({ text: answers.text, broken: answers.broken })
+    return json({ text: answers.text, broken: answers.broken, still: answers.still })
   }
 
   if (hostname === 'auth.deezer.com') return json({ jwt: 'guest' })
@@ -200,6 +203,26 @@ async function main() {
   // But not longer than 30 days after it came.
   await age(16)
   step('30 days: deleted', await open(), { shown: 'From Deezer', asked: ['spicy', 'deezer'] })
+
+  // Text without times, once nobody has a sync.
+  await clear()
+  Object.assign(answers, { still: true, text: 'One|Two||Three' })
+  step('not synced: Deezer goes first', (await open()).shown, 'From Deezer')
+  await clear()
+  answers.deezer = false
+  const text = { shown: 'OneTwoThreeWritten by: Writer', asked: ['spicy', 'deezer'] }
+  step('not synced: the text', await open(), text)
+  step('not synced: asked again, for a sync', await open(), text)
+  step(
+    'not synced: said beside the source, nothing to press, and there to scroll',
+    await run(`(() => {
+      const root = document.querySelector('#verse-root').shadowRoot
+      const lines = root.querySelector('#lines')
+      return [root.querySelector('#source').textContent, lines.querySelectorAll('button').length, lines.className]
+    })()`),
+    ['Apple Music · Not synced', 0, 'plain unsynced'],
+  )
+  Object.assign(answers, { still: false, deezer: true })
 
   // By hand, above the lyrics and from the settings.
   await clear()

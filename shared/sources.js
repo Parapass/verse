@@ -37,7 +37,9 @@ export function sourcesFor(config, first) {
  *
  *  Spicy Lyrics failing never keeps the others away, and when it takes longer
  *  than `wait`, `early` gets Deezer's to show meanwhile. What stands in for an
- *  answer that failed is `partial`, so that it isn't kept (see cache.js). */
+ *  answer that failed is `partial`, so that it isn't kept (see cache.js).
+ *
+ *  When nobody has a sync, the answer may have the text only, as `lines`. */
 export async function chooseLyrics({ order, spicy, apple, deezer, early, wait = 4000, findId = true }) {
   const once = (ask) => {
     let answer

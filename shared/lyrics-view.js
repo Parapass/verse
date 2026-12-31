@@ -96,7 +96,14 @@ export function createLyricsView({
     refollow()
     box.replaceChildren()
     box.scrollTop = 0
-    box.classList.toggle('notice', !rows.length)
+    const unsynced = !rows.length && !!data.lines?.length
+    box.classList.toggle('unsynced', unsynced)
+    box.classList.toggle('notice', !rows.length && !unsynced)
+    if (unsynced) {
+      // Nothing to follow or to seek to: text that the reader scrolls.
+      box.append(...data.lines.map((textContent) => h('p', { class: 'text', textContent })))
+      return drawCredits(data)
+    }
     if (!rows.length) {
       // Shown as a headline, so without a final full stop.
       if (data.message) box.append(h('p', { textContent: data.message.replace(/(?<!\.)\.$/, '') }))
@@ -104,7 +111,12 @@ export function createLyricsView({
       return
     }
     rows.forEach(drawLine)
-    // Songwriters at the end of the lyrics, like Apple Music.
+    drawCredits(data)
+    if (place && rows[place.i]) box.scrollTop = rows[place.i].el.offsetTop + place.by
+  }
+
+  /** Songwriters at the end of the lyrics, like Apple Music. */
+  function drawCredits(data) {
     const writers = (data.writers || []).filter(Boolean)
     if (writers.length) {
       const names = writers.length > 1 ? writers.slice(0, -1).join(', ') + ' & ' + writers.at(-1) : writers[0]
@@ -114,7 +126,6 @@ export function createLyricsView({
       const link = { href: 'https://lrc.red/', target: '_blank', rel: 'noopener noreferrer', textContent: 'lrc.red' }
       box.append(h('p', { class: 'writers' }, data.lrcRed + ' from ', h('a', link)))
     }
-    if (place && rows[place.i]) box.scrollTop = rows[place.i].el.offsetTop + place.by
   }
 
   // --------------------------------------------------------------- following

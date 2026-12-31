@@ -779,6 +779,18 @@ section:not([data-bg='Kawarp']) #warp,
   letter-spacing: normal;
 }
 
+/* Lyrics without times: text to scroll, without lines to follow or press */
+#lines.unsynced {
+  font-size: min(calc(var(--size) * 0.8), 4vw);
+  line-height: 1.3;
+}
+#lines .text {
+  margin: 0;
+  padding: 0.22em 0.15em;
+  min-height: 0.8em;
+  opacity: 0.9;
+}
+
 /* Messages (loading, errors) instead of lyrics: big and centred in the
    lyrics area, in both views. Must follow the rules above. */
 #lines.notice {

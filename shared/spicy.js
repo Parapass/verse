@@ -31,7 +31,15 @@ function backgroundPart(group) {
   }
 }
 const spotifyId = (...ids) => ids.find((id) => /^[a-zA-Z0-9]{22}$/.test(id || ''))
-/** Convert a Spicy Lyrics response body into Verse rows. */
+/** The text of lyrics that have no times at all, with '' between verses. */
+function unsyncedLines(body) {
+  if (body.Type !== 'Static' || !Array.isArray(body.Lines)) return []
+  const lines = body.Lines.map((line) => (typeof line?.Text === 'string' ? line.Text.trim() : ''))
+  const first = lines.findIndex(Boolean)
+  return first < 0 ? [] : lines.slice(first, lines.findLastIndex(Boolean) + 1)
+}
+/** Convert a Spicy Lyrics response body into Verse rows, or `lines` of text
+ *  when it isn't synced. */
 export function normalize(body) {
   const rows = []
   for (const line of body.Content || body.Lines || []) {
@@ -55,8 +63,10 @@ export function normalize(body) {
         translation: lead.TranslatedText || line.TranslatedText,
       })
   }
+  const lines = rows.length ? [] : unsyncedLines(body)
   return {
     rows: rows.sort((a, b) => a.at - b.at),
+    ...(lines.length && { lines }),
     writers: Array.isArray(body.SongWriters) ? body.SongWriters.filter((x) => typeof x === 'string' && x.trim()) : [],
     source: body.source,
     credits: body.UploadAttribution,
@@ -76,9 +86,12 @@ const notFound = (error) =>
  *  `client` has search(params) and getLyrics(id), which throw errors with a
  *  `status` or `code`. Only those in `messages` are worth telling the user,
  *  and only when Deezer has no lyrics either (bestLyrics). Without a sync the
- *  answer still has the song's Spotify ID as `spotify`, '' when not found. */
+ *  answer still has the song's Spotify ID as `spotify`, '' when not found, and
+ *  the text as `lines` when that is there without times. */
 export async function lookup(track, client, messages = {}, wanted = ['spicy', 'apple']) {
   let spotify
+  /** Lyrics without times, for when nobody has a sync. */
+  let unsynced
   try {
     const params = { title: track.title, artist: track.artist }
     if (track.duration > 0) params.duration = Number(track.duration)
@@ -114,16 +127,26 @@ export async function lookup(track, client, messages = {}, wanted = ['spicy', 'a
       if (!body) continue
       const data = normalize(body)
       data.spotify = spotifyId(data.spotify, id)
-      if (!data.rows.length) continue
       if (!wanted.includes(sourceKind(data))) continue
+      if (!data.rows.length) {
+        const { lines, writers, source, credits } = data
+        if (lines) unsynced ??= { lines, writers, source, credits }
+        continue
+      }
       if (rank(data) === 0) return data
       if (!fallback || rank(data) < rank(fallback)) fallback = data
     }
     if (fallback) return fallback
     const message = !ids.length ? 'No exact track match on Spicy Lyrics.' : 'No sync found on Spicy Lyrics.'
-    return { missing: true, message, spotify }
+    return { ...unsynced, missing: true, message, spotify }
   } catch (error) {
     const problem = error.code || error.status
-    return { failed: true, problem, message: messages[error.code] || messages[error.status] || '', spotify }
+    return {
+      ...unsynced,
+      failed: true,
+      problem,
+      message: messages[error.code] || messages[error.status] || '',
+      spotify,
+    }
   }
 }

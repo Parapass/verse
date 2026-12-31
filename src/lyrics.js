@@ -81,13 +81,14 @@ function renderCredits(data) {
 
 /** The source of the lyrics shown, again after a message took its place. */
 export const showSource = () => renderSource(lastLyrics || {})
-function renderSource({ source, credits, spotify, rows }) {
+function renderSource({ source, credits, spotify, rows, lines }) {
   const isLocal = source === 'local'
   const known = isLocal || source || (spotify && rows?.length)
   for (const label of [$('#source'), $('#fullSource')]) {
     label.title = spotify && known && !isLocal ? `Spotify ID ${spotify} · Double-click to copy /get-ttml` : ''
     label.textContent = isLocal ? 'Local TTML' : known ? SOURCE_NAMES[source] || source || 'Unknown source' : ''
     if (!known || isLocal) continue
+    if (!rows?.length && lines?.length) label.append(' · Not synced')
     for (const person of creditedPeople(credits)) {
       const link = { href: person.url, target: '_blank', rel: 'noopener noreferrer' }
       label.append(` · ${person.role} `, h('a', link, ...drawPerson(person)))
@@ -321,7 +322,7 @@ on('view', (previous) => {
   if (view && enabled.lyrics && !previous) resetClock()
   restartFrames()
   lyricsView.resume()
-  if (enabled.lyrics && view && (!track.id || (!pendingId && !lyricsView.count))) loadLyrics()
+  if (enabled.lyrics && view && (!track.id || (!pendingId && !lyricsView.count && !lastLyrics?.lines))) loadLyrics()
 })
 on('config', (key) => {
   lyricsView.relight()

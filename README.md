@@ -79,6 +79,7 @@ Lyrics come from [Spicy Lyrics](https://spicylyrics.org), or from Apple Music (t
 To use your own Spicy Lyrics client key (`sl_pk_…`), enter it under **Verse settings › Lyrics › Source order**. It has to belong to an approved Library app, or to a Website app that lists `https://www.deezer.com`. Never enter a server key (`sl_sk_…`) there.
 
 - Click a line to jump to it.
+- When only the text of a song is available, Verse shows it marked **Not synced**. It doesn't follow the song, so you scroll it yourself.
 - Double-click the source above the lyrics to copy the song's `/get-ttml` command.
 - If lyrics are wrong or out of date, use **Refetch lyrics**: open the full lyrics view and point at the upload arrow at the top right. If the song uses a TTML file you imported, a bin slides out there instead: it removes the file and refetches the lyrics.
 

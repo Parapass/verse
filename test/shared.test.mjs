@@ -101,6 +101,34 @@ test('lookup: keeps what it has when a later request fails', async () => {
   assert.equal((await lookup(song, c)).source, 'apple_music')
 })
 
+test('lookup: text without times, when there is no sync', async () => {
+  const lines = ['', 'One ', 'Two', '', 'Three', ''].map((Text) => ({ Text }))
+  const still = { Type: 'Static', Lines: lines, SongWriters: ['W'], source: 'apple_music' }
+  const search = { results: [exact(ID('a')), exact(ID('b'))] }
+  const only = await lookup({ ...song, isrc: '' }, client({ search, [ID('a')]: still }))
+  assert.deepEqual(only.lines, ['One', 'Two', '', 'Three'])
+  assert.deepEqual([only.missing, only.rows, only.writers, only.source], [true, undefined, ['W'], 'apple_music'])
+  // It is shown, unless anybody has a sync, and never kept.
+  const none = async () => ({ rows: [] })
+  const shown = await bestLyrics(none, Promise.resolve(only))
+  assert.deepEqual([shown.lines, shown.source], [only.lines, 'apple_music'])
+  assert.deepEqual([lyricsVerdict(null, shown), lyricsVerdict({ source: 'deezer' }, shown)], ['keep', 'keep'])
+  const deezer = await bestLyrics(
+    async () => ({ rows: [{ at: 1, text: 'x' }], source: 'deezer' }),
+    Promise.resolve(only),
+  )
+  assert.deepEqual([deezer.source, deezer.lines], ['deezer', undefined])
+  // A sync of another release goes first, and so does the choice of sources.
+  const synced = { source: 'apple_music', Content: content() }
+  const both = await lookup({ ...song, isrc: '' }, client({ search, [ID('a')]: still, [ID('b')]: synced }))
+  assert.deepEqual([both.rows.length, both.lines], [1, undefined])
+  const off = await find({ ...song, isrc: '' }, client({ search, [ID('a')]: still }), {}, ['spicy'])
+  assert.equal(off.lines, undefined)
+  // Found before the service failed.
+  const failed = await lookup({ ...song, isrc: '' }, client({ search, [ID('a')]: still, [ID('b')]: 503 }))
+  assert.deepEqual([failed.failed, failed.lines.length], [true, 4])
+  assert.equal(normalize({ Type: 'Static', Lines: [{ Text: ' ' }, {}] }).lines, undefined)
+})
 test('lookup: messages', async () => {
   const say = async (search, more) => (await lookup({ ...song, isrc: '' }, client({ search, ...more }))).message
   assert.match(await say(401), /rejected the key/)
