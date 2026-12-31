@@ -26,8 +26,6 @@ Verse adds synced lyrics, a Now Playing sidebar and other improvements to the De
 | Local songs             | Uploads M4A files, and adds covers to your songs on this device               |
 | Profile extras          | Your plan and country on your profile, a new picture, and links to profiles   |
 | Listening time          | Shows tracks and minutes on your profile, for all time or a shorter period    |
-| Scrobbling              | Adds what you play to Last.fm and scrobble.now. Off until you turn it on      |
-| Discord status          | Shows friends the playing song, with cover and time. Off until you turn it on |
 | Small improvements      | More top tracks, direct share links, © and ℗ symbols, and a shorter scrollbar |
 
 ## Install
@@ -48,7 +46,7 @@ irm https://raw.githubusercontent.com/Parapass/verse/main/install.ps1 | iex
 
 Then open Deezer as usual. The gear in the top bar opens Verse settings.
 
-When there is a new version, an **Update** button shows beside the gear. It installs the new version and restarts Deezer. Versions up to 0.7.2 don't have it: run the same line again to update those, or to put Verse back after a Deezer update. The scripts ([Linux and macOS](install.sh), [Windows](install.ps1)) use your Node.js 22 or later, or download a copy just for Verse.
+When there is a new version, an **Update** button shows beside the gear. It installs the new version and restarts Deezer.
 
 ### Uninstall
 
@@ -78,11 +76,8 @@ If Deezer doesn't start or play, quit it and uninstall Verse.
 
 Lyrics come from [Spicy Lyrics](https://spicylyrics.org), or from Apple Music (through [lrc.red](https://lrc.red)) or Deezer when Spicy Lyrics has none. You can change that order, or turn sources off, under **Verse settings › Lyrics › Source order**. Translations come from [lrc.red](https://lrc.red) or Deezer.
 
-To use your own Spicy Lyrics client key (`sl_pk_…`), enter it under **Verse settings › Lyrics › Source order**. It has to belong to an approved Library app, or to a Website app that lists `https://www.deezer.com`. Never enter a server key (`sl_sk_…`) there.
-
 - Click a line to jump to it.
 - When only the text of a song is available, Verse shows it marked **Not synced**. It doesn't follow the song, so you scroll it yourself.
-- Double-click the source above the lyrics to copy the song's `/get-ttml` command.
 - If lyrics are wrong or out of date, use **Refetch lyrics**: open the full lyrics view and point at the upload arrow at the top right. If the song uses a TTML file you imported, a bin slides out there instead: it removes the file and refetches the lyrics.
 
 [docs/PRIVACY.md](docs/PRIVACY.md) explains what Verse sends, and to whom.
