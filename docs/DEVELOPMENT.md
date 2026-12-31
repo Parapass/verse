@@ -41,7 +41,7 @@ Installed versions call `installer/apply.cjs` of releases to come, so keep what 
 
 ## Last.fm and Discord
 
-Verse needs a registration of its own with both. Releases take them from the Actions secrets `LASTFM_API_KEY` and `LASTFM_SECRET` ([create an API account](https://www.last.fm/api/account/create)) and the Actions variable `DISCORD_APP_ID` ([create an application](https://discord.com/developers/applications); its name is what follows "Listening to"). Anyone can read them in the download. For your own builds, put them in `keys.json` in Verse's settings folder:
+Verse needs a registration of its own with both. Releases take them from the Actions secrets `LASTFM_API_KEY`, `LASTFM_SECRET` ([create an API account](https://www.last.fm/api/account/create)) and `DISCORD_APP_ID` ([create an application](https://discord.com/developers/applications); its name is what follows "Listening to"). Anyone can read them in the download. For your own builds, put them in `keys.json` in Verse's settings folder:
 
 ```json
 { "lastfm": { "key": "…", "secret": "…" }, "discord": "…" }
