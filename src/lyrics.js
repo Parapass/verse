@@ -18,6 +18,7 @@ import {
   dropClient,
   fetchLrcRed,
   fetchLyrics,
+  findSpotifyId,
   hasServerKey,
   sharedDeezerLyrics,
   showChallengesIn,
@@ -90,7 +91,7 @@ function renderSource({ source, credits, spotify, rows, lines }) {
   const isLocal = source === 'local'
   const known = isLocal || source || (spotify && rows?.length)
   for (const label of [$('#source'), $('#fullSource')]) {
-    label.title = spotify && known && !isLocal ? `Spotify ID ${spotify} · Double-click to copy /get-ttml` : ''
+    label.title = known && !isLocal ? `${spotify ? `Spotify ID ${spotify} · ` : ''}Double-click to copy /get-ttml` : ''
     label.textContent = isLocal ? 'Local TTML' : known ? SOURCE_NAMES[source] || source || 'Unknown source' : ''
     if (!known || isLocal) continue
     if (!rows?.length && lines?.length) label.append(' · Not synced')
@@ -108,16 +109,24 @@ function addSpotify({ spotify }) {
   renderSource(lastLyrics)
 }
 
-// Double-clicking the lyrics' source copies "/get-ttml id:<Spotify ID>".
+// Double-clicking the lyrics' source copies "/get-ttml id:<Spotify ID>", after looking
+// for the ID when it did not come with the lyrics.
 for (const label of [$('#source'), $('#fullSource')]) {
   label.ondblclick = async (event) => {
-    const { source, spotify } = lastLyrics || {}
-    if (!spotify || source === 'local' || event.target.closest('a')) return
-    let message = 'Copied!'
-    try {
-      await navigator.clipboard.writeText('/get-ttml id:' + spotify)
-    } catch {
-      message = 'Could not copy'
+    const lyrics = lastLyrics
+    if (!lyrics || lyrics.source === 'local' || !label.textContent || event.target.closest('a')) return
+    let { spotify } = lyrics
+    if (!spotify) {
+      label.textContent = 'Looking it up…'
+      const { art, artists, ...query } = track
+      spotify = await findSpotifyId({ ...query, isrc: query.isrc || songIsrc(query.id) }).catch(() => undefined)
+      if (lastLyrics !== lyrics) return
+      if (spotify) lyrics.spotify = spotify
+    }
+    let message = spotify === '' ? 'Not found on Spotify' : 'Could not look it up'
+    if (spotify) {
+      message = 'Copied!'
+      await navigator.clipboard.writeText('/get-ttml id:' + spotify).catch(() => (message = 'Could not copy'))
     }
     label.textContent = message
     setTimeout(() => label.textContent === message && showSource(), 1500)

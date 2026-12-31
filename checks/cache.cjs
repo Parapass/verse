@@ -385,6 +385,33 @@ async function main() {
   await order('spicy,apple,deezer')
   answers.red = ''
 
+  // Copying /get-ttml, also when the lyrics came without the song's Spotify ID.
+  const copy = async () => {
+    await run(`navigator.copied = null; navigator.clipboard.writeText = async (text) => { navigator.copied = text }
+      document.querySelector('#verse-root').shadowRoot.querySelector('#source').dispatchEvent(new MouseEvent('dblclick'))`)
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    return run(
+      `[navigator.copied, document.querySelector('#verse-root').shadowRoot.querySelector('#source').textContent]`,
+    )
+  }
+  const COPIED = ['/get-ttml id:' + 'x'.repeat(22), 'Copied!']
+  await clear()
+  await open()
+  step('copy with the ID', await copy(), COPIED)
+  await clear()
+  await order('deezer,spicy,apple')
+  step('Deezer first asks nobody for the ID', await open(), { shown: 'From Deezer', asked: ['deezer'] })
+  step('copy looks for it', await copy(), COPIED)
+  answers.text = ''
+  await clear()
+  await open()
+  step('not on Spotify', await copy(), [null, 'Not found on Spotify'])
+  answers.broken = true
+  await open()
+  step('could not be asked', await copy(), [null, 'Could not look it up'])
+  Object.assign(answers, { text: 'By the community', broken: false })
+  await order('spicy,apple,deezer')
+
   // A Spotify track of the user's choice, for this song only.
   await clear()
   await open()

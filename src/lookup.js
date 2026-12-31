@@ -218,6 +218,9 @@ async function appleLyrics(track) {
 
 // --------------------------------------------------------------------- all
 
+/** The song's ID on Spotify: '' when it is not there, undefined when that can't be told. */
+export const findSpotifyId = async (track) => (await askSpicy(track, () => true, [])).spotify
+
 // After others had to stand in for a failing Spicy Lyrics, that is left alone
 // until this Date.now(), unless asked by hand (Refetch).
 let spicyPaused = 0
