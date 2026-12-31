@@ -26,6 +26,8 @@ Verse adds synced lyrics, a Now Playing sidebar and other improvements to the De
 | Local songs             | Uploads M4A files, and adds covers to your songs on this device               |
 | Profile extras          | Your plan and country on your profile, a new picture, and links to profiles   |
 | Listening time          | Shows tracks and minutes on your profile, for all time or a shorter period    |
+| Scrobbling              | Adds what you play to Last.fm and scrobble.now. Off until you turn it on      |
+| Discord status          | Shows friends the playing song, with cover and time. Off until you turn it on |
 | Small improvements      | More top tracks, direct share links, © and ℗ symbols, and a shorter scrollbar |
 
 ## Install
@@ -84,6 +86,13 @@ To use your own Spicy Lyrics client key (`sl_pk_…`), enter it under **Verse se
 - If lyrics are wrong or out of date, use **Refetch lyrics**: open the full lyrics view and point at the upload arrow at the top right. If the song uses a TTML file you imported, a bin slides out there instead: it removes the file and refetches the lyrics.
 
 [docs/PRIVACY.md](docs/PRIVACY.md) explains what Verse sends, and to whom.
+
+## Scrobbling and Discord
+
+Both are under **Verse settings › Tweaks › Sharing**.
+
+- **Scrobbling:** press **Connect** beside Last.fm or scrobble.now and allow Verse in your browser. A song counts once you've heard half of it, or four minutes. Plays made offline are sent later. If another app already scrobbles Deezer, such as Pano Scrobbler or Web Scrobbler, turn one of them off, or every play counts twice.
+- **Discord status:** needs the Discord app open on the same computer. It disappears when you pause.
 
 ## More
 

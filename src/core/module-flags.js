@@ -41,6 +41,14 @@ export const TWEAKS = {
       'Tracks played and minutes listened on your profile, for all time or the last days.',
     ],
   ],
+  Sharing: [
+    [['scrobble'], 'Scrobbling', 'Adds what you play to Last.fm and scrobble.now.'],
+    [
+      ['discord'],
+      'Discord status',
+      'Shows friends the song you’re listening to, with its cover and time, while Discord is open on this computer.',
+    ],
+  ],
   Other: [
     [
       ['top', 'links', 'copyright', 'rail'],
@@ -51,7 +59,7 @@ export const TWEAKS = {
 }
 const TWEAK_IDS = new Set(Object.values(TWEAKS).flatMap((group) => group.flatMap(([ids]) => ids)))
 // Off until the user turns them on.
-const MODULES_OFF = new Set(['compact', 'exclusive'])
+const MODULES_OFF = new Set(['compact', 'exclusive', 'scrobble', 'discord'])
 export function createModules(storage) {
   const key = 'verse.modules.v1'
   function readFlags() {

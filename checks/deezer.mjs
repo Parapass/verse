@@ -40,7 +40,9 @@ export async function verseLoads(stopped = () => false) {
   for (let i = 0; i < 45; i++) {
     await wait(1000)
     assert.ok(!stopped(), 'Deezer stopped')
-    for (const page of (await pages()).filter(({ type }) => type === 'page')) {
+    for (const page of (await pages()).filter(
+      ({ type, webSocketDebuggerUrl }) => !/iframe|worker/.test(type) && webSocketDebuggerUrl,
+    )) {
       last = page.url
       // Signed out, Deezer shows a login page of its own, without Verse.
       if (!moved && page.url.includes('/build/login.html')) {

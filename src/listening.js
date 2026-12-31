@@ -1,12 +1,12 @@
 // Listening time (tweak `listening`): times what is played here, keeps the totals of
 // play-stats.js on this device only, and shows them on the user's own profile.
-import { withAudioElement } from './audio-element.js'
-import { currentSong, on, track } from './core/app.js'
+import { on } from './core/app.js'
 import { config } from './core/config.js'
 import { gateway } from './core/gateway.js'
 import { mountModule } from './core/modules.js'
 import { factGrid, factList, watchProfile } from './own-profile.js'
 import { merge, newStats, readHistory, readStats, record, statFacts } from './play-stats.js'
+import { watchPlays } from './plays.js'
 
 const PAGE = 1000
 const MAX_PAGES = 20
@@ -22,7 +22,6 @@ function startListening(changed) {
   let stats = null
   /** The play going on. It is in stats.open too, once there are stats. */
   let play = null
-  let position = 0
   let syncing = false
 
   const save = () => {
@@ -38,22 +37,12 @@ function startListening(changed) {
     save()
   }
 
-  function listen({ currentTarget: element }) {
-    if (stopped) return
-    const { currentTime, duration } = element
-    const passed = currentTime - position
-    position = currentTime
-    // On repeat, the song starts again without being another one.
-    if (passed < 0 && currentTime < 5 && currentTime - passed > duration - 5) end()
-    // Anything else is a jump.
-    if (element.paused || passed <= 0 || passed > 2) return
-    const id = String(currentSong().SNG_ID || '')
-    if (!/^-?\d+$/.test(id) || id !== String(track.id)) return
+  function heard(id, seconds) {
     if (play?.id !== id) {
       play = { id, start: Date.now(), seconds: 0 }
       if (stats) record(stats, play)
     }
-    play.seconds = Math.round((play.seconds + passed) * 1000) / 1000
+    play.seconds = Math.round((play.seconds + seconds) * 1000) / 1000
   }
 
   /** Load what was saved for this account. */
@@ -95,8 +84,7 @@ function startListening(changed) {
     }
   }
 
-  withAudioElement((element) => element.addEventListener('timeupdate', listen))
-  const off = on('track', end)
+  const off = watchPlays(heard, end)
   window.addEventListener('pagehide', save)
   const timers = [setTimeout(sync, FIRST_SYNC), setInterval(sync, SYNC_EVERY), setInterval(save, SAVE_EVERY)]
 

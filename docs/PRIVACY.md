@@ -18,6 +18,14 @@ Saved lyrics from Spicy Lyrics are deleted from your device 30 days after they w
 
 Deezer's own lyrics are asked for as a signed-out visitor, with the song's ID and your language. Translations and Apple Music's lyrics from lrc.red are asked for with the song's ISRC. Both see your IP address, like any website.
 
+## Last.fm, scrobble.now and Discord
+
+Nothing goes to these until you turn on Scrobbling or Discord status under Tweaks.
+
+Last.fm and scrobble.now, if you connect them, get the title, artist, album and length of what you play, and when. The sign-in and plays that are still to be sent are in `scrobbling.json` in Verse's settings folder on your computer. Disconnecting deletes them. What a service already has stays there.
+
+The Discord app on your computer gets the playing song's title, artists, album, cover, link and time, and shows them to whoever can see your status.
+
 ## GitHub
 
 While Deezer is open, Verse asks GitHub every six hours whether there is a new version, and downloads it when you press Update. It gets the names of distributors from there too. GitHub sees your IP address, and nothing about you or your music is sent.

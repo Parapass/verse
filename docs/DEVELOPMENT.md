@@ -39,6 +39,16 @@ Installed versions call `installer/apply.cjs` of releases to come, so keep what 
 - Server keys (`sl_sk_…`) are for your own use on Linux. `app/spicy.cjs` reads one from KWallet, and it never reaches the page.
 - Release builds include the client key from the `SPICY_LIBRARY_KEY` Actions secret. Anyone can read it in the download, so never put a server key there.
 
+## Last.fm and Discord
+
+Verse needs a registration of its own with both. Releases take them from the Actions secrets `LASTFM_API_KEY` and `LASTFM_SECRET` ([create an API account](https://www.last.fm/api/account/create)) and the Actions variable `DISCORD_APP_ID` ([create an application](https://discord.com/developers/applications); its name is what follows "Listening to"). Anyone can read them in the download. For your own builds, put them in `keys.json` in Verse's settings folder:
+
+```json
+{ "lastfm": { "key": "…", "secret": "…" }, "discord": "…" }
+```
+
+scrobble.now needs none. Without the others, their settings say so.
+
 ## Release
 
 Set the version in `package.json`, `install.sh` and `install.ps1`, then push a tag such as `v0.6.0`. To rebuild a release, run its workflow again on the tag.

@@ -1,27 +1,32 @@
 // Loaded by Deezer's main process before its first window opens.
-const { app, ipcMain } = require('electron')
+const { app, ipcMain, shell } = require('electron')
 const code = require('./renderer.cjs')()
 const icon = process.platform === 'linux' ? require('./appicon.cjs') : null
 const spicy = require('./spicy.cjs')
 const identify = require('./verification.cjs')
 const exclusive = require('./exclusive.cjs')
 const update = require('./update.cjs')
+const broadcast = require('./broadcast.cjs')
 require('./window.cjs')
 
 exclusive.listen(ipcMain)
 
 app.on('web-contents-created', (_event, contents) => {
-  if (contents.getType() !== 'window') return
+  // On Windows, Deezer's own title bar is the window, with the page in a view below.
+  if (!['window', 'browserView'].includes(contents.getType())) return
   identify(contents.session, app.userAgentFallback)
   exclusive.attach(contents.session)
 
   let quiet
   let stopUpdates
+  let stopBroadcast
   const stop = () => {
     quiet?.()
     quiet = null
     stopUpdates?.()
     stopUpdates = null
+    stopBroadcast?.()
+    stopBroadcast = null
   }
 
   contents.on('did-start-navigation', (_e, _url, inPage, main) => {
@@ -64,5 +69,6 @@ app.on('web-contents-created', (_event, contents) => {
 
     if (process.platform === 'linux') quiet = spicy.attach(contents, run)
     stopUpdates = update.attach({ app, contents, run })
+    stopBroadcast = broadcast.attach({ contents, run, shell })
   })
 })
