@@ -177,6 +177,20 @@ function entry(name, bytes, executable = false, unpacked = false) {
     streamGenerator: () => Readable.from([bytes]),
   }
 }
+/** Does this Windows program check its archive? All of Electron's can. Whether one does is
+ *  among the switches its maker set, which follow a mark: their version, their number,
+ *  then '1' for each that is on. Without the mark, being able to is enough. */
+function isSealed(binary) {
+  const mark = Buffer.from('dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX')
+  const at = binary.indexOf(mark)
+  if (at >= 0) {
+    const [version, count, ...switches] = binary.subarray(at + mark.length, at + mark.length + 7)
+    if (version === 1 && count > 4) return switches[4] !== 0x30
+  }
+  return ['ELECTRONASAR', 'ElectronAsarIntegrity'].some(
+    (name) => binary.includes(name) || binary.includes(name, 'utf16le'),
+  )
+}
 const marker = '/* Verse CLI */'
 async function build(source, target) {
   const streams = []
@@ -260,12 +274,7 @@ async function archive(action, file) {
     if (process.platform === 'win32') {
       for (const name of fs.readdirSync(path.dirname(parent)).filter((n) => /deezer.*\.exe$/i.test(n))) {
         const binary = fs.readFileSync(path.join(parent, '..', name))
-        check(
-          !binary.includes('ELECTRONASAR', 'utf16le') &&
-            !binary.includes('ElectronAsarIntegrity') &&
-            !binary.includes('ElectronAsarIntegrity', 'utf16le'),
-          'Sealed application. No changes made.',
-        )
+        check(!isSealed(binary), 'Sealed application. No changes made.')
       }
     }
   }
@@ -353,4 +362,4 @@ if (require.main === module)
       if (['EPERM', 'EACCES', 'EBUSY'].includes(e.code)) console.error(refused[process.platform] || refused.other)
       process.exitCode = 1
     })
-module.exports = { main, linux, assets }
+module.exports = { main, linux, assets, isSealed }

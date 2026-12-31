@@ -33,6 +33,21 @@ test('the install scripts get this version, and the same Node.js', () => {
   assert.equal(sh.match(/^NODE=(.+)$/m)[1], ps.match(/\$NodeVersion = '(.+)'/)[1])
 })
 
+test('a Windows program is left alone only if it checks its archive', () => {
+  const program = (switches) =>
+    Buffer.concat([
+      Buffer.from('ElectronAsarIntegrity dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX'),
+      Buffer.from(switches, 'latin1'),
+    ])
+  assert.equal(cli.isSealed(program('\x01\x08' + '10110001')), false, 'as Deezer 8.0.10')
+  assert.equal(cli.isSealed(program('\x01\x08' + '10111001')), true)
+  // Switches of a kind that isn't known, or none.
+  assert.equal(cli.isSealed(program('\x02\x08' + '10110001')), true)
+  assert.equal(cli.isSealed(program('\x01\x03' + '101')), true)
+  assert.equal(cli.isSealed(Buffer.from('ELECTRONASAR', 'utf16le')), true)
+  assert.equal(cli.isSealed(Buffer.from('anything else')), false)
+})
+
 function workspace(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'verse cli '))
   t.after(() => fs.rmSync(root, { recursive: true, force: true }))
