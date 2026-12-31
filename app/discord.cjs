@@ -72,9 +72,12 @@ function activity(song, start) {
     status_display_type: shown === LINES.Artist && !artist ? LINES.Deezer : shown,
     details: line(song.title),
     ...(artist && { state: artist }),
-    ...(page && { details_url: page, buttons: [{ label: 'Play on Deezer', url: page }] }),
+    ...(page && { details_url: page }),
+    ...(page && song.button !== false && { buttons: [{ label: 'Play on Deezer', url: page }] }),
     ...(cover && { assets: { large_image: cover, ...(album && { large_text: album }) } }),
-    timestamps: { start, ...(song.duration > 0 && { end: start + Math.round(song.duration * 1000) }) },
+    ...(song.time !== false && {
+      timestamps: { start, ...(song.duration > 0 && { end: start + Math.round(song.duration * 1000) }) },
+    }),
   }
 }
 

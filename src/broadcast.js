@@ -1,16 +1,14 @@
 // Scrobbling and the Discord status (modules `scrobble` and `discord`). This says what is
 // heard; app/broadcast.cjs asks for it, and sends it.
+import { choice, range, toggle } from '../shared/settings.js'
 import { h } from '../shared/util.js'
 import { player, track } from './core/app.js'
 import { config } from './core/config.js'
 import { SHARING } from './core/module-flags.js'
 import { enabled, mountModule } from './core/modules.js'
 import { watchPlays } from './plays.js'
+import { countsAsPlayed, songToScrobble } from './scrobble-rules.js'
 import { PAGES, addModuleSwitch, note, renderSettings, settingControl, settingRow, settingsDialog } from './settings.js'
-
-/** As Last.fm has it: a song counts after half of it or four minutes, from 30 seconds on. */
-const SHORTEST = 30
-const ENOUGH = 240
 
 let events = []
 let state = null
@@ -22,6 +20,12 @@ const songNow = () => {
   return { id: String(id), title, artist, artists, album, art, duration: Number(duration) || 0 }
 }
 
+/** What Discord shows, or null for nothing, as when paused. */
+function shownSong() {
+  if (!enabled.discord || !track.id || !player()?.isPlaying?.()) return null
+  return { ...songNow(), line: config.discordLine, time: config.discordTime, button: config.discordButton }
+}
+
 window.verseBroadcast = () => {
   // Once more after the last is turned off, so that Discord hears of it.
   if (!enabled.scrobble && !enabled.discord && !events.length && !sharing) return null
@@ -31,7 +35,7 @@ window.verseBroadcast = () => {
   return {
     scrobble: enabled.scrobble,
     share: enabled.discord,
-    song: enabled.discord && track.id && player()?.isPlaying?.() ? { ...songNow(), line: config.discordLine } : null,
+    song: shownSong(),
     position: Number(player()?.getPosition?.()) || 0,
     events: sent,
   }
@@ -53,13 +57,14 @@ mountModule('scrobble', () => {
     (id, seconds) => {
       if (play?.id !== id) {
         play = { id, start: Date.now(), seconds: 0, counted: false }
-        tell({ type: 'playing', song: songNow() })
+        const song = config.scrobbleNow && songToScrobble(songNow(), config)
+        if (song) tell({ type: 'playing', song })
       }
       play.seconds += seconds
-      const length = Number(track.duration) || 0
-      if (play.counted || length <= SHORTEST || play.seconds < Math.min(length / 2, ENOUGH)) return
+      if (play.counted || !countsAsPlayed(play.seconds, Number(track.duration), config)) return
       play.counted = true
-      tell({ type: 'played', song: songNow(), at: play.start })
+      const song = songToScrobble(songNow(), config)
+      if (song) tell({ type: 'played', song, at: play.start })
     },
     () => (play = null),
   )
@@ -76,7 +81,7 @@ function about({ available, account, waiting, connecting, problem }) {
   return `Connected as ${account}.` + (waiting ? ` ${plays} to send.` : '')
 }
 
-function renderScrobbling(fields) {
+function renderAccounts(fields) {
   for (const service of state?.services || []) {
     const { id, available, account, connecting } = service
     const type = account || connecting ? 'disconnect' : 'connect'
@@ -96,21 +101,42 @@ function renderScrobbling(fields) {
     fields.append(settingRow(service.name, status, ...(available ? [button] : [])))
   }
 }
-function renderDiscord(fields) {
-  const options = ['Artist', 'Song', 'Deezer']
-  fields.append(settingControl({ key: 'discordLine', type: 'choice', label: '“Listening to…” shows', options }))
-  if (state) {
-    const { available, connected } = state.discord
-    fields.append(
-      note(!available ? 'Not in this build of Verse.' : connected ? 'Connected to Discord.' : 'Waiting for Discord.'),
-    )
-  }
+
+/** Only what keeps the status from showing. */
+function renderDiscordState(fields) {
+  if (!state) return
+  const { available, connected } = state.discord
+  if (!available) fields.append(note('Not in this build of Verse.'))
+  else if (!connected) fields.append(note('Discord isn’t open, or is still connecting.'))
 }
 
-const renderers = { scrobble: renderScrobbling, discord: renderDiscord }
-for (const [id, [label, description]] of Object.entries(SHARING)) {
-  PAGES.Sharing.items.push((fields) => {
-    addModuleSwitch(fields, id, label, description)
-    if (enabled[id]) renderers[id](fields)
+const SETTINGS = {
+  scrobble: [
+    renderAccounts,
+    range('Scrobble after', 'scrobbleAt', 50, 95, 5, '% of the song'),
+    toggle('Scrobble long songs after 4 minutes', 'scrobbleLong'),
+    toggle('Main artist only', 'scrobbleMain'),
+    toggle('Keep “(feat. …)” in titles', 'scrobbleFeat'),
+    toggle('Scrobble my own uploads', 'scrobbleUploads'),
+    toggle('Send “now playing”', 'scrobbleNow'),
+  ],
+  discord: [
+    renderDiscordState,
+    choice('“Listening to…” shows', 'discordLine', ['Artist', 'Song', 'Deezer']),
+    toggle('Song progress', 'discordTime'),
+    toggle('“Play on Deezer” button', 'discordButton'),
+  ],
+}
+for (const [heading, id] of [
+  ['Scrobbling', 'scrobble'],
+  ['Discord', 'discord'],
+]) {
+  PAGES.Sharing.items.push(heading, (fields) => {
+    addModuleSwitch(fields, id, SHARING[id])
+    if (!enabled[id]) return
+    for (const item of SETTINGS[id]) {
+      if (typeof item === 'function') item(fields)
+      else fields.append(settingControl(item))
+    }
   })
 }
