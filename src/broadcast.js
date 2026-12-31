@@ -37,7 +37,11 @@ window.verseBroadcast = () => {
 
 window.verseBroadcastState = (next) => {
   state = next
-  if (settingsDialog.open) renderSettings()
+  // Only where it shows, as whoever types on another page would lose their place.
+  if (!settingsDialog.open || !settingsDialog.querySelector('[data-module="scrobble"]')) return
+  const focused = settingsDialog.getRootNode().activeElement?.dataset.service
+  renderSettings()
+  if (focused) settingsDialog.querySelector(`[data-service="${focused}"]`)?.focus({ preventScroll: true })
 }
 
 mountModule('scrobble', () => {
@@ -85,6 +89,7 @@ TWEAK_ROWS.scrobble = (fields) => {
       onclick,
       'aria-label': `${label} ${service.name}`,
     })
+    button.dataset.service = id
     const status = h('span', { role: 'status', textContent: about(service) })
     fields.append(settingRow(service.name, status, ...(available ? [button] : [])))
   }

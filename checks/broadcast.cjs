@@ -1,6 +1,6 @@
 // Run with Electron and a temporary --user-data-dir. No live Deezer profile. What the page
 // tells app/broadcast.cjs for scrobbling and Discord, and their settings.
-// Add a file name to save a picture of the settings there.
+// Add a file name to save a picture of the settings there, which needs a display.
 const { app, BrowserWindow, session } = require('electron')
 const assert = require('node:assert/strict')
 const { writeFileSync } = require('node:fs')
@@ -42,7 +42,7 @@ async function main() {
     ({ url }) => new Response(url.endsWith('.com/') ? PAGE : '{}', { headers: { 'Content-Type': 'text/html' } }),
   )
   const win = new BrowserWindow({
-    show: false,
+    show: !!picture,
     width: 1280,
     height: 800,
     webPreferences: { session: isolated, contextIsolation: true, backgroundThrottling: false },
@@ -80,7 +80,11 @@ async function main() {
   let said = await ask()
   assert.deepEqual([said.scrobble, said.share, said.song], [true, false, null])
   assert.deepEqual(said.events, [{ type: 'connect', service: 'lastfm' }])
+  await run(
+    `${root}.querySelector('[data-service=lastfm]').disabled = false; ${root}.querySelector('[data-service=lastfm]').focus()`,
+  )
   await tell({ connecting: true })
+  assert.equal(await run(`${root}.activeElement.ariaLabel`), 'Cancel Last.fm')
   assert.match(await text(), /Allow Verse in your browser/)
   await tell({ account: 'me', waiting: 2 })
   assert.match(await text(), /Connected as me\. 2 plays to send/)
@@ -112,9 +116,7 @@ async function main() {
   if (picture) {
     await run(`${root}.querySelector('[data-module=discord]').scrollIntoView({ block: 'end' })`)
     await wait(500)
-    win.webContents.debugger.attach()
-    const { data } = await win.webContents.debugger.sendCommand('Page.captureScreenshot', { format: 'png' })
-    writeFileSync(picture, Buffer.from(data, 'base64'))
+    writeFileSync(picture, (await win.webContents.capturePage()).toPNG())
   }
   await toggle('discord')
   await toggle('scrobble')
