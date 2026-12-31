@@ -9,7 +9,12 @@ const renderer = require('../app/renderer.cjs')
 const picture = process.argv.find((arg) => arg.endsWith('.png'))
 const PAGE = `<!doctype html><body style="background:#121216">
 <div class="page-topbar"><button aria-label="Notifications"></button><div data-testid="topbar-profile"></div></div>
-<div id="page_player" style="position:fixed;bottom:0;height:80px;width:100%"></div>`
+<div id="page_player" style="position:fixed;bottom:0;height:80px;width:100%">
+  <div>
+    <div><button title="Add to playlist">+</button></div>
+    <div><button id="native" title="Show lyrics" style="display:inline-flex">Native</button></div>
+  </div>
+</div>`
 
 /** Runs in the page before Verse: a player whose time the check sets. */
 function prepare() {
@@ -113,6 +118,22 @@ async function main() {
   const [played, ...more] = (await ask()).events
   assert.deepEqual([played.type, played.song.artist, more.length], ['played', 'Artist', 0])
   assert.ok(Math.abs(played.at - Date.now()) < 10000)
+
+  // A song of another kind of file plays in a new element, as in Deezer's player.
+  await run(`{ const old = window.element
+    window.song = { ...window.song, SNG_ID: '6', SNG_TITLE: 'Next' }
+    window.element = null
+    old.src = URL.createObjectURL(new MediaSource())
+    window.sound.currentTime = 0
+    ;(${hear})(0) }`)
+  await wait(900)
+  await run(`(${hear})(60)`)
+  const next = (await ask()).events.map(({ type, song }) => [type, song.title])
+  assert.deepEqual(next, [
+    ['playing', 'Next'],
+    ['played', 'Next'],
+  ])
+  await run('window.sound.currentTime = 79')
 
   await toggle('discord')
   await tell({ account: 'me' }, true)

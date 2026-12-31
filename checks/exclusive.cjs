@@ -72,6 +72,69 @@ async function exercise(step) {
   }
 }
 
+/** Runs in the page: Deezer goes from song to song of other kinds of files, each in a new
+ *  element. All of it has to reach exclusive.cjs, at the song's rate. */
+async function change() {
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  /** Three seconds of sound as a WAV file. */
+  function song(rate) {
+    const count = rate * 3
+    const view = new DataView(new ArrayBuffer(44 + count * 4))
+    const text = (at, value) => [...value].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)))
+    text(0, 'RIFF')
+    view.setUint32(4, 36 + count * 4, true)
+    text(8, 'WAVEfmt ')
+    view.setUint32(16, 16, true)
+    view.setUint16(20, 1, true)
+    view.setUint16(22, 2, true)
+    view.setUint32(24, rate, true)
+    view.setUint32(28, rate * 4, true)
+    view.setUint16(32, 4, true)
+    view.setUint16(34, 16, true)
+    text(36, 'data')
+    view.setUint32(40, count * 4, true)
+    for (let i = 0; i < count * 2; i++) view.setInt16(44 + i * 2, 8000 * Math.sin((i >> 1) / 20), true)
+    return URL.createObjectURL(new Blob([view], { type: 'audio/wav' }))
+  }
+  let rate = 0
+  let heard = 0
+  window.port.onmessage = ({ data }) => {
+    if (data.rate) rate = data.rate
+    else if (data instanceof Float32Array && data.some((sample) => Math.abs(sample) > 0.01)) heard += data.length / 2
+  }
+  const seen = []
+  let element = new Audio()
+  element.volume = 0.5
+  element.src = song(44100)
+  await element.play()
+  for (const [next, muted] of [[44100], [96000], [48000, true], [0]]) {
+    heard = 0
+    await wait(600)
+    seen.push([rate, heard > rate * 0.3 || element.muted, element.muted])
+    if (!next) break
+    const waiting = new Audio()
+    waiting.src = song(next)
+    if (!waiting.muted) throw Error('The next song could open the sound device')
+    await wait(100)
+    // As Deezer's player does.
+    element.src = URL.createObjectURL(new MediaSource())
+    element = waiting
+    element.muted = !!muted
+    element.volume = 0.5
+    element.play()
+    if (element.muted !== !!muted) throw Error('Muted differently than asked')
+    await wait(100)
+  }
+  element.pause()
+  const wanted = [
+    [44100, true, false],
+    [44100, true, false],
+    [96000, true, false],
+    [48000, true, true],
+  ]
+  if (JSON.stringify(seen) !== JSON.stringify(wanted)) throw Error('Heard ' + JSON.stringify(seen))
+}
+
 async function main() {
   const isolated = session.fromPartition('verse-exclusive-test')
   isolated.protocol.handle('https', ({ url }) =>
@@ -104,7 +167,8 @@ async function main() {
     clearInterval(repaint)
     writeFileSync(picture.replace('.png', `-${step}.png`), Buffer.from(data, 'base64'))
   }
-  console.log('Exclusive lossless: the message, its details and Close passed')
+  await win.webContents.executeJavaScript(`(${change})()`, true)
+  console.log('Exclusive lossless: the message, its details, Close and songs of other kinds of files passed')
 }
 
 app

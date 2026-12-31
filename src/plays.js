@@ -23,10 +23,11 @@ export function watchPlays(heard, ended) {
     heard(id, passed)
   }
 
-  withAudioElement((element) => element.addEventListener('timeupdate', listen))
+  const unfollow = withAudioElement((element) => element.addEventListener('timeupdate', listen))
   const off = on('track', ended)
   return () => {
     stopped = true
+    unfollow()
     off()
   }
 }
