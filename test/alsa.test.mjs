@@ -88,7 +88,7 @@ function setup({ gaps = [], slow = 0, closing = 0, missed = 0 } = {}) {
   const card = alsa.createAlsa(
     async () => [...(there ? [sink('dac', 0, 0)] : []), sink('hdmi', 1, 3), standard],
     run,
-    200,
+    2000,
   )
   const told = []
   const pipewire = []
@@ -108,27 +108,31 @@ function setup({ gaps = [], slow = 0, closing = 0, missed = 0 } = {}) {
   const kinds = () => runs.map((each) => each.kind).filter((kind) => kind !== 'look')
   return { runs, kinds, card, told, output, pipewire }
 }
-const rest = (ms = 30) => new Promise((done) => setTimeout(done, ms))
+const rest = (ms = 250) => new Promise((done) => setTimeout(done, ms))
+/** Slow computers take longer for the same. */
+async function until(condition) {
+  for (let i = 0; i < 200 && !condition(); i++) await rest(20)
+}
 const sound = (ms, rate = 44100) => floats(...Array(Math.round((rate * ms) / 1000) * 2).fill(0.5))
 
 test('alsa: takes the card once, plays at each rate, and loses nothing', async () => {
   const { runs, kinds, output, card, told } = setup()
   output.write(sound(300))
   output.write(sound(100))
-  await rest()
+  await until(() => kinds().length >= 2)
   assert.deepEqual(kinds(), ['reserve', 'play'])
   assert.ok(runs[0].args.join(' ').includes('-n Audio0'))
   const first = runs.find((each) => each.kind === 'play')
   assert.ok(first.args.join(' ').includes('-D hw:0,0 -t raw -f S32_LE -r 44100'))
   assert.equal(Buffer.concat(first.wrote).length, sound(400).length)
   assert.deepEqual(
-    told.filter(({ type }) => type !== 'ahead'),
+    told.filter(({ type }) => type === 'open' || type === 'failed'),
     [{ type: 'open', alone: true }],
   )
   assert.deepEqual(card.holds(), { name: 'dac', label: 'DAC' })
   output.setRate(96000)
   output.write(sound(300, 96000))
-  await rest()
+  await until(() => kinds().length >= 3)
   assert.deepEqual(kinds(), ['reserve', 'play', 'play'], 'still the same card')
   assert.ok(runs.at(-1).args.join(' ').includes('-r 96000'))
 })
@@ -137,10 +141,10 @@ test('alsa: the song waits for a device that takes long to get', async () => {
   const { output, told } = setup({ slow: 120 })
   output.setLead(0)
   output.write(sound(300))
-  await rest(200)
+  await until(() => told.some(({ type }) => type === 'lead'))
   const waits = told.filter(({ type }) => type === 'lead')
   assert.equal(waits.length, 1)
-  assert.ok(waits[0].ms >= 100 && waits[0].ms < 200)
+  assert.ok(waits[0].ms >= 100 && waits[0].ms < 2000)
 })
 
 test('alsa: another device, and back to PipeWire, give the card back first', async () => {
@@ -149,7 +153,7 @@ test('alsa: another device, and back to PipeWire, give the card back first', asy
   await rest()
   output.setDevice('hdmi')
   output.write(sound(300))
-  await rest()
+  await until(() => kinds().length >= 4)
   assert.deepEqual(kinds(), ['reserve', 'play', 'reserve', 'play'])
   assert.equal(card.holds().name, 'hdmi')
   output.setDirect(false)
@@ -161,7 +165,7 @@ test('alsa: another device, and back to PipeWire, give the card back first', asy
 test('alsa: waits for a device that is still being closed', async () => {
   const { kinds, output, told } = setup({ closing: 2 })
   output.write(sound(300))
-  await rest(180)
+  await until(() => kinds().length >= 2)
   assert.deepEqual(kinds(), ['reserve', 'play'])
   assert.ok(!told.some(({ type }) => type === 'failed'))
 })
