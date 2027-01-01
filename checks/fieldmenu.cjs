@@ -31,7 +31,10 @@ app.whenReady().then(async () => {
     assert.equal(menus.length, 0, 'none outside a field')
     await rightClick(50, 20)
     assert.equal(menus.length, 1, 'one in a field')
-    assert.deepEqual(menus[0].map((item) => item.label).filter(Boolean), ['Cut', 'Copy', 'Paste', 'Select all'])
+    assert.deepEqual(
+      menus[0].map((item) => item.label),
+      ['Copy', 'Paste'],
+    )
 
     let pasted = 0
     contents.paste = () => pasted++

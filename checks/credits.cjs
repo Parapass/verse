@@ -47,10 +47,13 @@ async function main() {
   const isolated = session.fromPartition('verse-credits-test')
   isolated.protocol.handle('https', respond)
   const win = new BrowserWindow({
+    show: false,
     width: 1300,
     height: 850,
     webPreferences: { session: isolated, contextIsolation: true, backgroundThrottling: false },
   })
+  // Hovering needs a window on screen. It takes no keys from whoever is at the computer.
+  win.showInactive()
   const run = (code) => win.webContents.executeJavaScript(code)
   const root = `document.querySelector('#verse-root').shadowRoot`
   await win.webContents.loadURL('https://www.deezer.com/')
@@ -94,6 +97,26 @@ async function main() {
 
   await choose('Alternating')
   step('turns: the source first', await seen(), [SOURCE, WRITTEN])
+  const point = async (selector) => {
+    const [x, y] = await run(`(() => {
+      const box = ${root}.querySelector('${selector}').getBoundingClientRect()
+      return [Math.round(box.right - 10), Math.round(box.top + box.height / 2)]
+    })()`)
+    win.webContents.sendInputEvent({ type: 'mouseMove', x, y })
+    await wait(500)
+  }
+  await point('#source')
+  step('pointed at, the people', await seen(), [PEOPLE, WRITTEN])
+  for (let i = 0; i < 18; i++) {
+    await wait(500)
+    assert.deepEqual(await seen(), [PEOPLE, WRITTEN], 'for as long as it is')
+  }
+  console.log('ok for as long as it is')
+  await point('#lines')
+  for (let i = 0; i < 12 && (await seen())[0] !== SOURCE; i++) await wait(400)
+  step('then they take turns again', await seen(), [SOURCE, WRITTEN])
+  await choose('Above')
+  await choose('Alternating')
   const height = () => run(`${root}.querySelector('#source').offsetHeight`)
   const before = await height()
   await wait(4800)

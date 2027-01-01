@@ -101,8 +101,8 @@ const TURN = 4000
 let turning = 0
 function takeTurns() {
   for (const label of [$('#source'), $('#fullSource')]) {
-    // Not while someone is about to click a name.
-    if (label.offsetWidth && !label.matches(':hover')) label.classList.toggle('people')
+    // While pointed at, the style sheet shows the people either way.
+    if (label.offsetWidth) label.classList.toggle('people')
   }
 }
 
