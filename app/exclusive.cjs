@@ -5,6 +5,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { execFile, spawn } = require('node:child_process')
+const alsa = require('./alsa.cjs')
 
 const PLAYER = '/usr/bin/pw-cat'
 const DUMP = '/usr/bin/pw-dump'
@@ -50,8 +51,10 @@ const isDevice = (name) => typeof name === 'string' && name.length <= 200 && !/[
 const silent = (chunk) => chunk.every((byte) => byte === 0)
 
 /** Plays what it is given. `tell` hears { type: 'open', alone }, { type: 'failed' } and
- *  { type: 'lead', ms }: that much silence goes first, and the song has to wait as long. */
-function createOutput(tell, run = spawn, now = Date.now) {
+ *  { type: 'lead', ms }: that much silence goes first, and the song has to wait as long.
+ *  `card` is the way around PipeWire (alsa.cjs), used while `direct`. */
+function createOutput(tell, run = spawn, now = Date.now, card = null) {
+  let direct = false
   let child = null
   /** Told to stop, and still using the device. */
   let leaving = null
@@ -78,7 +81,14 @@ function createOutput(tell, run = spawn, now = Date.now) {
       child = WAITING
       return
     }
-    const process = run(PLAYER, args(alone, rate, device), { stdio: ['pipe', 'ignore', 'pipe'] })
+    if (!direct && card?.holds()) {
+      child = WAITING
+      card.release().then(() => child === WAITING && !leaving && open(alone))
+      return
+    }
+    const process = direct
+      ? card.play(rate, device)
+      : run(PLAYER, args(alone, rate, device), { stdio: ['pipe', 'ignore', 'pipe'] })
     child = process
     let trouble = ''
     let over = false
@@ -121,6 +131,11 @@ function createOutput(tell, run = spawn, now = Date.now) {
     process.alone = alone
     process.opened = now()
     Object.assign(process, { rate, device })
+    // Taking the card took a while, and the page went on: it waits that long now.
+    process.on('begin', () => {
+      const late = process.fed ? now() - process.fed : 0
+      if (child === process && late > 50) tell({ type: 'lead', ms: Math.max(process.lead, late) })
+    })
   }
 
   /** The silence that the device needs now. */
@@ -163,6 +178,16 @@ function createOutput(tell, run = spawn, now = Date.now) {
       busy = 0
       asked = false
     },
+    /** Around PipeWire or not, for what comes next. */
+    setDirect(next) {
+      next = !!next && !!card
+      if (next === direct) return
+      stop()
+      direct = next
+      awake = null
+      busy = 0
+      asked = false
+    },
     write(chunk) {
       if (!child) {
         failures = 0
@@ -179,6 +204,7 @@ function createOutput(tell, run = spawn, now = Date.now) {
         if (ms) tell({ type: 'lead', ms })
         child.stdin.write(Buffer.concat([Buffer.alloc(bytes(ms, rate)), ...held]))
         child.fed = now()
+        child.lead = ms
         given = held
         held = null
         return
@@ -202,8 +228,9 @@ function createOutput(tell, run = spawn, now = Date.now) {
     stop,
     /** Run `done` when the device is let go of, or now if it is. */
     whenFree(done) {
-      if (inUse()) waiters.push(done)
-      else done()
+      const free = () => (card?.holds() ? card.release().then(done) : done())
+      if (inUse()) waiters.push(free)
+      else free()
     },
     /** Try to get a shared device alone. */
     retry() {
@@ -290,6 +317,7 @@ const ask = (run, read) =>
     })
   })
 
+const direct = alsa.available() ? alsa.createAlsa(() => ask(execFile, (objects) => objects)) : null
 const findUsers = (run = execFile, device = '') => ask(run, (objects) => deviceUsers(objects, device))
 const findDevices = (run = execFile) => ask(run, soundDevices)
 
@@ -303,7 +331,7 @@ function samples(data) {
 const LINGER = 1000
 const LOOKS = 12
 
-function connect(port, run, users = (device) => findUsers(execFile, device), devices = findDevices) {
+function connect(port, run, users = (device) => findUsers(execFile, device), devices = findDevices, card = direct) {
   let device = ''
   let looks = 0
   let timer
@@ -323,24 +351,32 @@ function connect(port, run, users = (device) => findUsers(execFile, device), dev
     if (found.length) timer = setTimeout(() => look(message), LINGER)
     else output.retry()
   }
-  const output = createOutput((message) => {
-    if (message.type === 'open') {
-      if (!message.alone) {
-        clearTimeout(timer)
-        look(message).catch(() => {})
-        return
+  const output = createOutput(
+    (message) => {
+      if (message.type === 'open') {
+        if (!message.alone) {
+          clearTimeout(timer)
+          look(message).catch(() => {})
+          return
+        }
+        settle()
       }
-      settle()
-    }
-    port.postMessage(message)
-  }, run)
+      port.postMessage(message)
+    },
+    run,
+    Date.now,
+    card,
+  )
   port.on('message', ({ data }) => {
     // Deezer quits on any error that is not caught.
     try {
       const chunk = samples(data)
       if (chunk) output.write(chunk)
       else if (data?.rate) output.setRate(data.rate)
-      else if (typeof data?.lead === 'number') output.setLead(data.lead)
+      else if (typeof data?.direct === 'boolean') {
+        settle()
+        output.setDirect(data.direct)
+      } else if (typeof data?.lead === 'number') output.setLead(data.lead)
       else if (typeof data?.device === 'string') {
         settle()
         output.setDevice(data.device)
@@ -362,7 +398,11 @@ function connect(port, run, users = (device) => findUsers(execFile, device), dev
       } else if (data === 'devices') {
         devices()
           .catch(() => null)
-          .then((found) => port.postMessage({ type: 'devices', devices: found }))
+          .then((found) => {
+            const held = card?.holds()
+            if (held && found && !found.some(({ name }) => name === held.name)) found = [...found, held]
+            port.postMessage({ type: 'devices', devices: found, direct: !!card })
+          })
           .catch(() => {})
       }
     } catch {

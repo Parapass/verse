@@ -1,0 +1,226 @@
+// Exclusive lossless without PipeWire (setting `direct`): takes the sound device from it,
+// and plays with ALSA's own player straight to the hardware. Nothing changes the volume
+// on that way. exclusive.cjs uses it as it does PipeWire's player.
+const fs = require('node:fs')
+const { EventEmitter } = require('node:events')
+const { spawn } = require('node:child_process')
+
+const PLAYER = '/usr/bin/aplay'
+/** Asks PipeWire to let go of a card, and keeps it until it is stopped. */
+const RESERVE = '/usr/bin/pw-reserve'
+/** Stops those when Deezer is gone, however it ended. The player at once: PipeWire does not
+ *  find a device that is still in use when it gets the card back. */
+const TIE = '/usr/bin/setpriv'
+const tied = (signal, ...command) => ['--pdeathsig', signal, ...command]
+/** Devices take one or more of these, best first. Each: bytes, and how it is written. */
+const FORMATS = {
+  S32_LE: [4, 31, (out, value, at) => out.writeInt32LE(value, at)],
+  S24_3LE: [3, 23, (out, value, at) => out.writeIntLE(value, at, 3)],
+  S24_LE: [4, 23, (out, value, at) => out.writeInt32LE(value, at)],
+  S16_LE: [2, 15, (out, value, at) => out.writeInt16LE(value, at)],
+}
+/** The card is given back this long (ms) after the last sound. */
+const KEEP = 1000
+const PATIENCE = 2500
+
+const available = () => [PLAYER, RESERVE, TIE].every((file) => fs.existsSync(file))
+
+/** 32-bit numbers to what the device takes. */
+function convert(chunk, format) {
+  const [size, bits, put] = FORMATS[format]
+  const count = chunk.length / 4
+  const out = Buffer.allocUnsafe(count * size)
+  const scale = 2 ** bits
+  for (let i = 0; i < count; i++)
+    put(out, Math.max(-scale, Math.min(scale - 1, Math.round(chunk.readFloatLE(i * 4) * scale))), i * size)
+  return out
+}
+
+/** Where a sound device is, from what pw-dump prints: { name, label, card, pcm }, or null
+ *  if it is no device of ALSA's, such as a Bluetooth one. Without a name, the default. */
+function locate(objects, chosen = '') {
+  const name =
+    chosen ||
+    objects.flatMap((object) => object?.metadata || []).find((entry) => entry.key === 'default.audio.sink')?.value?.name
+  const props = objects.map((object) => object?.info?.props || {}).find((each) => name && each['node.name'] === name)
+  const [card, device] = [props?.['api.alsa.pcm.card'], props?.['alsa.device']].map((each) => Number(each ?? NaN))
+  if (!Number.isInteger(card) || !Number.isInteger(device)) return null
+  return { name, label: String(props['node.nick'] || props['node.description'] || name).slice(0, 80), card, device }
+}
+
+/** The format to use, from what aplay says of the device, or '' if it can't play `rate`. */
+function formatFor(text, rate) {
+  const line = (name) => text.match(new RegExp(`^${name}: +(.+)$`, 'm'))?.[1] || ''
+  const fits = (name, value) => {
+    const [low, high = low] = (line(name).match(/\d+/g) || []).map(Number)
+    return value >= low && value <= high
+  }
+  const formats = line('FORMAT').split(/\s+/)
+  return (
+    (fits('RATE', rate) && fits('CHANNELS', 2) && Object.keys(FORMATS).find((each) => formats.includes(each))) || ''
+  )
+}
+
+/** `dump` resolves to what pw-dump prints, parsed. */
+function createAlsa(dump, run = spawn, wait = PATIENCE) {
+  /** { asked, name, label, card, device, process } */
+  let held = null
+  let idle
+  let playing = 0
+  /** One after the other. */
+  let queue = Promise.resolve()
+  const inTurn = (job) => (queue = queue.then(job, job))
+
+  async function giveBack() {
+    if (!held) return
+    const { process, name } = held
+    held = null
+    await new Promise((resolve) => {
+      process.once('exit', resolve)
+      if (process.kill('SIGTERM') === false) resolve()
+      setTimeout(resolve, wait)
+    })
+    // Until PipeWire has it again, nothing else can play there.
+    for (const end = Date.now() + wait; Date.now() < end;) {
+      if (locate((await dump()) || [], name)) return
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+  }
+
+  async function take(asked) {
+    if (held?.asked === asked) return held
+    await giveBack()
+    const place = locate((await dump()) || [], asked)
+    if (!place) throw Error('Not a device of ALSA')
+    const process = run(TIE, tied('TERM', RESERVE, '-n', 'Audio' + place.card, '-a', 'Verse', '-p', '10', '-r'), {
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
+    const mine = { ...place, asked, process }
+    process.once('exit', () => held === mine && (held = null))
+    await new Promise((resolve, reject) => {
+      let text = ''
+      const late = setTimeout(() => reject(Error('Not let go of')), wait)
+      process.stdout.on('data', (data) => {
+        text += data
+        if (!/reserve acquired/.test(text)) return
+        clearTimeout(late)
+        resolve()
+      })
+      process.once('error', reject)
+      process.once('exit', () => reject(Error('Refused')))
+    }).catch((error) => {
+      process.kill('SIGTERM')
+      throw error
+    })
+    return (held = mine)
+  }
+
+  /** What the device can do, and what comes of this rate and format. Plays nothing. */
+  const look = (hardware, rate, format = 'S16_LE') =>
+    new Promise((resolve, reject) => {
+      const process = run(
+        PLAYER,
+        ['-D', hardware, '--dump-hw-params', '-t', 'raw', '-f', format, '-r', String(rate), '-c', '2', '/dev/null'],
+        { stdio: ['ignore', 'ignore', 'pipe'] },
+      )
+      let text = ''
+      process.stderr.on('data', (data) => (text += data))
+      process.once('error', reject)
+      process.once('close', () => resolve(text))
+    })
+
+  return {
+    /** Play what is written at `rate`. Stands in for a process, and says `begin` once the
+     *  device is there. */
+    play(rate, asked) {
+      const it = Object.assign(new EventEmitter(), { stderr: new EventEmitter() })
+      let player = null
+      let early = []
+      let size = 0
+      let ending = false
+      let over = false
+      let format = ''
+      playing++
+      clearTimeout(idle)
+      const end = (code) => {
+        if (over) return
+        over = true
+        if (!--playing) idle = setTimeout(() => !playing && inTurn(giveBack), KEEP)
+        it.emit('exit', code)
+      }
+      inTurn(async () => {
+        if (over) return
+        const { card, device } = await take(asked)
+        const hardware = `hw:${card},${device}`
+        if (over) return
+        format = formatFor(await look(hardware, rate), rate)
+        if (over) return
+        // A range of rates can have gaps.
+        if (!format || /rate is not accurate/i.test(await look(hardware, rate, format))) throw Error('Not at this rate')
+        if (over) return
+        player = run(
+          TIE,
+          tied(
+            'KILL',
+            PLAYER,
+            '-q',
+            '-D',
+            hardware,
+            '-t',
+            'raw',
+            '-f',
+            format,
+            '-r',
+            String(rate),
+            '-c',
+            '2',
+            '--buffer-time=100000',
+            '-',
+          ),
+          { stdio: ['pipe', 'ignore', 'pipe'] },
+        )
+        player.stdin.on('error', () => {})
+        player.stderr.on('data', (data) => it.stderr.emit('data', data))
+        player.once('error', () => end(1))
+        player.once('exit', end)
+        for (const chunk of early) player.stdin.write(convert(chunk, format))
+        it.emit('begin')
+        early = []
+        if (ending) player.stdin.end()
+      }).catch((error) => {
+        it.stderr.emit('data', error.message)
+        end(1)
+      })
+      it.stdin = {
+        on() {},
+        get writableLength() {
+          return player ? (player.stdin.writableLength / FORMATS[format][0]) * 4 : size
+        },
+        write(chunk) {
+          if (over || ending) return
+          if (player) return void player.stdin.write(convert(chunk, format))
+          early.push(chunk)
+          size += chunk.length
+        },
+        end() {
+          ending = true
+          player?.stdin.end()
+        },
+      }
+      it.kill = (signal) => {
+        if (player) player.kill(signal)
+        else setImmediate(end, 1)
+      }
+      return it
+    },
+    /** Give the card back. Resolves once PipeWire has it. */
+    release() {
+      clearTimeout(idle)
+      return inTurn(() => (playing ? null : giveBack()))
+    },
+    /** The device that PipeWire can't see meanwhile: { name, label }, or null. */
+    holds: () => held && { name: held.name, label: held.label },
+  }
+}
+
+module.exports = { available, convert, createAlsa, formatFor, locate }

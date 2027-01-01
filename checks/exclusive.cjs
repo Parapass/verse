@@ -26,7 +26,9 @@ function prepare() {
     window.port.onmessage = ({ data }) => {
       if (typeof data?.device === 'string') window.chosen.push(data.device)
       if (typeof data?.lead === 'number') window.lead = data.lead
-      if (data === 'devices') window.port.postMessage({ type: 'devices', devices: window.devices })
+      if (typeof data?.direct === 'boolean') window.direct = data.direct
+      if (data === 'devices')
+        window.port.postMessage({ type: 'devices', devices: window.devices, direct: window.canDirect })
       if (data !== 'users') return
       window.asked++
       window.port.postMessage({ type: 'users', users: window.users })
@@ -113,6 +115,17 @@ async function choose() {
   slider.dispatchEvent(new Event('input'))
   await wait()
   same('another delay', window.lead, 800)
+  const around = () => root.querySelector('#fields [data-setting=direct]')
+  same('no way around PipeWire', [around(), window.direct], [null, false])
+  window.canDirect = true
+  await open()
+  same('there is one', !!around(), true)
+  around().querySelector('input').click()
+  await wait()
+  same('taken', window.direct, true)
+  around().querySelector('input').click()
+  await wait()
+  same('and not any more', window.direct, false)
   const flip = async () => {
     root.querySelector('#fields input[data-module="exclusive"]').click()
     await wait()

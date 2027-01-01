@@ -275,12 +275,13 @@ test('exclusive: lists the sound devices, and who uses the one chosen', async ()
     run,
     async (name) => (asked.push(name), []),
     async () => [{ name: 'a', label: 'First' }],
+    null,
   )
   for (const data of [{ device: 'a' }, new Float32Array(44100), 'users', 'devices']) port.emit('message', { data })
   await new Promise((done) => setTimeout(done))
   assert.ok(runs[0].args.includes('--target=a'))
   assert.deepEqual(asked, ['a'])
-  assert.deepEqual(port.told.at(-1), { type: 'devices', devices: [{ name: 'a', label: 'First' }] })
+  assert.deepEqual(port.told.at(-1), { type: 'devices', devices: [{ name: 'a', label: 'First' }], direct: false })
 })
 
 test("exclusive: waits for Deezer's own output to close, and only names other apps", async (t) => {

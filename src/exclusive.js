@@ -2,7 +2,7 @@
 // at the song's own sample rate, before the browser converts it. Once an element's
 // sound is taken from it, it cannot be given back, so when this is off it goes to
 // the browser's normal output from here.
-import { range } from '../shared/settings.js'
+import { range, toggle } from '../shared/settings.js'
 import { h } from '../shared/util.js'
 import { audioElement, withAudioElement } from './audio-element.js'
 import { emit, on } from './core/app.js'
@@ -189,7 +189,7 @@ function hear({ data }) {
   } else if (data.type === 'free') {
     freed()
   } else if (data.type === 'devices') {
-    listed(data.devices)
+    listed(data.devices, data.direct)
   } else if (data.type === 'users') {
     say(usersText(data.users), 20, ['Close', () => say('')])
   } else if (data.type === 'failed') {
@@ -207,6 +207,7 @@ function start() {
   window.postMessage('verse-exclusive', location.origin, [port1])
   worker.postMessage({ out: port2 }, [port2])
   worker.postMessage({ lead: config.lead })
+  worker.postMessage({ direct: (direct = config.direct) })
   worker.postMessage({ device: (device = config.output) })
 }
 
@@ -214,10 +215,13 @@ function start() {
 
 /** The one that exclusive.cjs was told to use, '' for the system's default. */
 let device = ''
+/** Whether it was told to go around PipeWire. */
+let direct = false
 on('config', () => {
   worker?.postMessage({ lead: config.lead })
-  if (!worker || device === config.output) return
-  worker.postMessage({ device: (device = config.output) })
+  if (!worker || (device === config.output && direct === config.direct)) return
+  if (direct !== config.direct) worker.postMessage({ direct: (direct = config.direct) })
+  if (device !== config.output) worker.postMessage({ device: (device = config.output) })
   told = false
   if (!audio?.failed) return
   audio.failed = false
@@ -245,7 +249,14 @@ BELOW.exclusive = (fields) => {
     saveConfig()
     emit('config', 'output')
   }
-  listed = fill
+  const around = settingControl({
+    ...toggle('Direct ALSA output', 'direct'),
+    about: 'Skips PipeWire. Your system volume has no effect, so turn your DAC or amp down first.',
+  })
+  listed = (devices, available) => {
+    fill(devices)
+    if (available) fields.append(around)
+  }
   worker?.postMessage('devices')
   const lead = {
     ...range('Delay before playing', 'lead', 0, 2000, 100, ' ms'),

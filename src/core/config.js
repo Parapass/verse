@@ -20,6 +20,7 @@ export const DEFAULTS = {
   output: '',
   outputName: '',
   lead: 500,
+  direct: false,
   scrobbleAt: 50,
   scrobbleLong: true,
   scrobbleMain: true,

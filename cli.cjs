@@ -24,6 +24,7 @@ const assets = [
   'app/window.cjs',
   'app/verification.cjs',
   'app/exclusive.cjs',
+  'app/alsa.cjs',
   'app/exclusive-preload.cjs',
   'app/update.cjs',
   'app/broadcast.cjs',
