@@ -14,7 +14,7 @@ export const DEFAULTS = {
   appIcon: 'Purple',
   accent: 'Original',
   fps: 120,
-  makers: 'Above the lyrics',
+  makers: 'Above',
   listening: 'All time',
   scrobbleAt: 50,
   scrobbleLong: true,
@@ -42,7 +42,13 @@ export function resetConfig() {
 }
 
 // What these were called at first.
-config.makers = { Always: 'Above the lyrics', 'Taking turns': 'Alternating' }[config.makers] || config.makers
+const OLD_MAKERS = {
+  Always: 'Above',
+  'Above the lyrics': 'Above',
+  'Taking turns': 'Alternating',
+  'Below the lyrics': 'Below',
+}
+config.makers = OLD_MAKERS[config.makers] || config.makers
 // Midnight was removed.
 if (config.bg === 'Midnight') config.bg = DEFAULTS.bg
 // Versions 3 and 4 were tried for a day and never released. They changed these

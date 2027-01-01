@@ -89,7 +89,7 @@ async function main() {
   step('always', await seen(), [`${SOURCE} · ${PEOPLE}`, WRITTEN])
   const chosen = `${root}.querySelector('[data-setting=makers] select').value`
   await run(`${root}.querySelector('#settings').click()`)
-  step('the choice by its old name is kept', await run(chosen), 'Above the lyrics')
+  step('the choice by its old name is kept', await run(chosen), 'Above')
   await run(`${root}.querySelector('#prefs').close()`)
 
   await choose('Alternating')
@@ -114,7 +114,7 @@ async function main() {
   await wait(1700)
   step('then it goes on', await seen(), [SOURCE, WRITTEN])
 
-  await choose('Below the lyrics')
+  await choose('Below')
   const BELOW = ['', `${WRITTEN}|Source: Spicy Lyrics|Uploaded by: uploader|Made by: maker`]
   step('below, with the source', await seen(), BELOW)
   await wait(300)
@@ -126,7 +126,7 @@ async function main() {
   step('and says so there', await run(`${root}.querySelector('#lines .source').textContent`), 'Copied!')
   await wait(1700)
   step('then the source is back', await seen(), BELOW)
-  await choose('Above the lyrics')
+  await choose('Above')
   step('always, again', await seen(), [`${SOURCE} · ${PEOPLE}`, WRITTEN])
 }
 

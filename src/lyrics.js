@@ -109,8 +109,7 @@ function takeTurns() {
 const isKnown = ({ source, spotify, rows }) => !!(source || (spotify && rows?.length))
 /** Whether the source and the people go after the songwriters. Without lyrics there is
  *  nothing to go below. */
-const isBelow = (data) =>
-  config.makers === 'Below the lyrics' && isKnown(data) && !!(data.rows?.length || data.lines?.length)
+const isBelow = (data) => config.makers === 'Below' && isKnown(data) && !!(data.rows?.length || data.lines?.length)
 /** Fills the label below the lyrics. */
 const nameSource = (label, data) => nameLabel(label, data, 'Source: ')
 function nameLabel(label, { source, spotify, rows, lines }, before = '') {
