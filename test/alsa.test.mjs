@@ -47,8 +47,9 @@ test('alsa: finds the hardware, and what it takes', () => {
 })
 
 /** Stands in for pw-reserve and aplay. */
-function setup({ gaps = [], slow = 0 } = {}) {
+function setup({ gaps = [], slow = 0, closing = 0, missed = 0 } = {}) {
   const runs = []
+  let there = true
   const run = (_file, args) => {
     const kind = args.includes('--dump-hw-params') ? 'look' : args.includes('/usr/bin/aplay') ? 'play' : 'reserve'
     const child = Object.assign(new EventEmitter(), {
@@ -57,7 +58,12 @@ function setup({ gaps = [], slow = 0 } = {}) {
       wrote: [],
       stdout: new EventEmitter(),
       stderr: new EventEmitter(),
-      kill: () => void setImmediate(() => child.emit('exit', 1)),
+      kill: () =>
+        void setImmediate(() => {
+          child.stopped = true
+          if (kind === 'reserve') there = missed-- <= 0
+          child.emit('exit', 1)
+        }),
     })
     child.stdin = Object.assign(new EventEmitter(), {
       writableLength: 0,
@@ -68,6 +74,10 @@ function setup({ gaps = [], slow = 0 } = {}) {
     setImmediate(() => {
       if (kind === 'reserve') setTimeout(() => child.stdout.emit('data', 'reserve acquired\n'), slow)
       if (kind !== 'look') return
+      if (closing-- > 0) {
+        child.stderr.emit('data', 'audio open error: Device or resource busy\n')
+        return child.emit('close', 1)
+      }
       const rate = args[args.indexOf('-r') + 1]
       if (gaps.includes(+rate)) child.stderr.emit('data', 'Warning: rate is not accurate\n')
       child.stderr.emit('data', 'FORMAT: S16_LE S32_LE\nCHANNELS: 2\nRATE: [44100 192000]\n')
@@ -75,7 +85,11 @@ function setup({ gaps = [], slow = 0 } = {}) {
     })
     return child
   }
-  const card = alsa.createAlsa(async () => [sink('dac', 0, 0), sink('hdmi', 1, 3), standard], run, 200)
+  const card = alsa.createAlsa(
+    async () => [...(there ? [sink('dac', 0, 0)] : []), sink('hdmi', 1, 3), standard],
+    run,
+    200,
+  )
   const told = []
   const pipewire = []
   const output = exclusive.createOutput(
@@ -142,6 +156,34 @@ test('alsa: another device, and back to PipeWire, give the card back first', asy
   output.write(sound(300))
   await rest()
   assert.deepEqual([pipewire.length, pipewire[0].held, card.holds()], [1, null, null])
+})
+
+test('alsa: waits for a device that is still being closed', async () => {
+  const { kinds, output, told } = setup({ closing: 2 })
+  output.write(sound(300))
+  await rest(180)
+  assert.deepEqual(kinds(), ['reserve', 'play'])
+  assert.ok(!told.some(({ type }) => type === 'failed'))
+})
+
+test('alsa: has PipeWire look again when it missed the device', async () => {
+  const { kinds, output, card } = setup({ missed: 1 })
+  output.write(sound(300))
+  await rest()
+  output.stop()
+  await new Promise((done) => output.whenFree(done))
+  assert.deepEqual([kinds(), card.holds()], [['reserve', 'play', 'reserve'], null])
+})
+
+test('alsa: no player is left behind by a seek, whenever it comes', async () => {
+  for (let steps = 0; steps < 40; steps++) {
+    const { runs, output } = setup()
+    output.write(sound(300))
+    for (let i = 0; i < steps; i++) await (i % 4 ? null : new Promise((done) => setImmediate(done)))
+    output.flush()
+    await new Promise((done) => output.whenFree(done))
+    for (const player of runs.filter(({ kind }) => kind === 'play')) assert.ok(player.stopped, 'after ' + steps)
+  }
 })
 
 test('alsa: lets go of the card when it stops, and when asked', async () => {

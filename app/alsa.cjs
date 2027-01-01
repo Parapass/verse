@@ -22,6 +22,7 @@ const FORMATS = {
 /** The card is given back this long (ms) after the last sound. */
 const KEEP = 1000
 const PATIENCE = 2500
+const READY = 400
 
 const available = () => [PLAYER, RESERVE, TIE].every((file) => fs.existsSync(file))
 
@@ -71,32 +72,13 @@ function createAlsa(dump, run = spawn, wait = PATIENCE) {
   let queue = Promise.resolve()
   const inTurn = (job) => (queue = queue.then(job, job))
 
-  async function giveBack() {
-    if (!held) return
-    const { process, name } = held
-    held = null
-    await new Promise((resolve) => {
-      process.once('exit', resolve)
-      if (process.kill('SIGTERM') === false) resolve()
-      setTimeout(resolve, wait)
-    })
-    // Until PipeWire has it again, nothing else can play there.
-    for (const end = Date.now() + wait; Date.now() < end;) {
-      if (locate((await dump()) || [], name)) return
-      await new Promise((resolve) => setTimeout(resolve, 100))
-    }
-  }
+  const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-  async function take(asked) {
-    if (held?.asked === asked) return held
-    await giveBack()
-    const place = locate((await dump()) || [], asked)
-    if (!place) throw Error('Not a device of ALSA')
-    const process = run(TIE, tied('TERM', RESERVE, '-n', 'Audio' + place.card, '-a', 'Verse', '-p', '10', '-r'), {
+  /** Get a card from PipeWire. Resolves to the process that keeps it. */
+  async function reserve(card) {
+    const process = run(TIE, tied('TERM', RESERVE, '-n', 'Audio' + card, '-a', 'Verse', '-p', '10', '-r'), {
       stdio: ['ignore', 'pipe', 'ignore'],
     })
-    const mine = { ...place, asked, process }
-    process.once('exit', () => held === mine && (held = null))
     await new Promise((resolve, reject) => {
       let text = ''
       const late = setTimeout(() => reject(Error('Not let go of')), wait)
@@ -112,6 +94,46 @@ function createAlsa(dump, run = spawn, wait = PATIENCE) {
       process.kill('SIGTERM')
       throw error
     })
+    return process
+  }
+  const letGo = (process) =>
+    new Promise((resolve) => {
+      process.once('exit', resolve)
+      if (process.kill('SIGTERM') === false) resolve()
+      setTimeout(resolve, wait)
+    })
+
+  /** Whether PipeWire has the device again, and as the default if it was. Until then,
+   *  nothing else can play there. */
+  async function isBack({ name, asked }) {
+    for (const end = Date.now() + wait / 2; ; await pause(100)) {
+      const objects = (await dump()) || []
+      if (locate(objects, name) && (asked || locate(objects)?.name === name)) return true
+      if (Date.now() > end) return !!locate(objects, name)
+    }
+  }
+
+  async function giveBack() {
+    if (!held) return
+    const mine = held
+    held = null
+    await letGo(mine.process)
+    // PipeWire can miss a device that was not ready when it looked. Then it has to again.
+    for (let tries = 0; tries < 3 && !(await isBack(mine)); tries++) {
+      const process = await reserve(mine.card).catch(() => null)
+      await pause(READY)
+      if (process) await letGo(process)
+    }
+  }
+
+  async function take(asked) {
+    if (held?.asked === asked) return held
+    await giveBack()
+    const place = locate((await dump()) || [], asked)
+    if (!place) throw Error('Not a device of ALSA')
+    const process = await reserve(place.card)
+    const mine = { ...place, asked, process }
+    process.once('exit', () => held === mine && (held = null))
     return (held = mine)
   }
 
@@ -129,6 +151,14 @@ function createAlsa(dump, run = spawn, wait = PATIENCE) {
       process.once('close', () => resolve(text))
     })
 
+  /** PipeWire still closes the device after it let go of the card, a USB one for a while. */
+  async function lookWhenReady(hardware, rate) {
+    for (const end = Date.now() + wait; ; await pause(50)) {
+      const text = await look(hardware, rate)
+      if (/^FORMAT:/m.test(text) || Date.now() > end) return text
+    }
+  }
+
   return {
     /** Play what is written at `rate`. Stands in for a process, and says `begin` once the
      *  device is there. */
@@ -142,18 +172,21 @@ function createAlsa(dump, run = spawn, wait = PATIENCE) {
       let format = ''
       playing++
       clearTimeout(idle)
+      const gone = (code) => {
+        if (!--playing) idle = setTimeout(() => !playing && inTurn(() => (playing ? null : giveBack())), KEEP)
+        it.emit('exit', code)
+      }
       const end = (code) => {
         if (over) return
         over = true
-        if (!--playing) idle = setTimeout(() => !playing && inTurn(giveBack), KEEP)
-        it.emit('exit', code)
+        gone(code)
       }
       inTurn(async () => {
         if (over) return
         const { card, device } = await take(asked)
         const hardware = `hw:${card},${device}`
         if (over) return
-        format = formatFor(await look(hardware, rate), rate)
+        format = formatFor(await lookWhenReady(hardware, rate), rate)
         if (over) return
         // A range of rates can have gaps.
         if (!format || /rate is not accurate/i.test(await look(hardware, rate, format))) throw Error('Not at this rate')
@@ -209,7 +242,11 @@ function createAlsa(dump, run = spawn, wait = PATIENCE) {
       }
       it.kill = (signal) => {
         if (player) player.kill(signal)
-        else setImmediate(end, 1)
+        else if (!over) {
+          // At once, or a player could still start and be forgotten.
+          over = true
+          setImmediate(gone, 1)
+        }
       }
       return it
     },
