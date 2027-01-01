@@ -5,7 +5,7 @@
 # Everything it downloads goes into one folder of its own.
 set -eu
 
-VERSION=0.8.3
+VERSION=0.8.4
 NODE=24.24.0
 
 fail() {
