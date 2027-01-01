@@ -261,6 +261,6 @@ PAGES.Lyrics.items.push(
   renderSongSettings,
   'Sources',
   renderSourceOrder,
-  choice('Uploader and maker', 'makers', ['Always', 'Taking turns', 'Below the lyrics']),
+  choice('Source and credits', 'makers', ['Above the lyrics', 'Alternating', 'Below the lyrics']),
   renderSavedSources,
 )

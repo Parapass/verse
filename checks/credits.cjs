@@ -20,6 +20,7 @@ const SDK = `
   })`
 const PLAYER = `
   localStorage.setItem('verse.desktop.publishableKey', 'sl_pk_example_only_not_a_key')
+  localStorage.setItem('verse.cfg', '{"version":2,"makers":"Always"}')
   window.dzPlayer = {
     getCurrentSong: () => ({ SNG_ID: 1, SNG_TITLE: 'Song', ART_NAME: 'Artist', DURATION: 120 }),
     getPosition: () => 1,
@@ -61,7 +62,7 @@ async function main() {
     run(`(() => {
       const root = ${root}
       if (!root.querySelector('#prefs').open) root.querySelector('#settings').click()
-      const row = [...root.querySelectorAll('#fields label')].find((e) => /^Uploader and maker/.test(e.textContent))
+      const row = [...root.querySelectorAll('#fields label')].find((e) => /^Source and credits/.test(e.textContent))
       const select = row.querySelector('select')
       select.value = ${JSON.stringify(value)}
       select.dispatchEvent(new Event('input'))
@@ -86,8 +87,12 @@ async function main() {
   const WRITTEN = 'Written by: Writer'
 
   step('always', await seen(), [`${SOURCE} · ${PEOPLE}`, WRITTEN])
+  const chosen = `${root}.querySelector('[data-setting=makers] select').value`
+  await run(`${root}.querySelector('#settings').click()`)
+  step('the choice by its old name is kept', await run(chosen), 'Above the lyrics')
+  await run(`${root}.querySelector('#prefs').close()`)
 
-  await choose('Taking turns')
+  await choose('Alternating')
   step('turns: the source first', await seen(), [SOURCE, WRITTEN])
   const height = () => run(`${root}.querySelector('#source').offsetHeight`)
   const before = await height()
@@ -110,10 +115,18 @@ async function main() {
   step('then it goes on', await seen(), [SOURCE, WRITTEN])
 
   await choose('Below the lyrics')
-  step('below', await seen(), [SOURCE, `${WRITTEN}|Uploaded by: uploader|Made by: maker`])
+  const BELOW = ['', `${WRITTEN}|Source: Spicy Lyrics|Uploaded by: uploader|Made by: maker`]
+  step('below, with the source', await seen(), BELOW)
   await wait(300)
   await picture('below')
-  await choose('Always')
+  await run(`navigator.copied = ''
+    ${root}.querySelector('#lines .source').dispatchEvent(new MouseEvent('dblclick'))`)
+  await wait(300)
+  step('double-click copies there too', await run('navigator.copied'), '/get-ttml id:' + 'x'.repeat(22))
+  step('and says so there', await run(`${root}.querySelector('#lines .source').textContent`), 'Copied!')
+  await wait(1700)
+  step('then the source is back', await seen(), BELOW)
+  await choose('Above the lyrics')
   step('always, again', await seen(), [`${SOURCE} · ${PEOPLE}`, WRITTEN])
 }
 

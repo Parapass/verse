@@ -35,11 +35,12 @@ const lyricsView = createLyricsView({
   seek: seekTo,
   duration: () => track.duration,
   credits: (data) => {
-    if (config.makers !== 'Below the lyrics') return []
+    if (!isBelow(data)) return []
+    const label = h('p', { class: 'writers source', ondblclick: copyCommand })
+    nameSource(label, data)
     const made = { Uploader: 'Uploaded by: ', Maker: 'Made by: ' }
-    return creditedPeople(data.credits).map((person) =>
-      h('p', { class: 'writers' }, made[person.role], personLink(person)),
-    )
+    const people = data.source === 'local' ? [] : creditedPeople(data.credits)
+    return [label, ...people.map((person) => h('p', { class: 'writers' }, made[person.role], personLink(person)))]
   },
   changed: () => restartFrames(),
   empty: () => (track.id && !pendingId ? [h('button', { textContent: 'Retry', onclick: () => loadLyrics(true) })] : []),
@@ -105,22 +106,37 @@ function takeTurns() {
   }
 }
 
+const isKnown = ({ source, spotify, rows }) => !!(source || (spotify && rows?.length))
+/** Whether the source and the people go after the songwriters. Without lyrics there is
+ *  nothing to go below. */
+const isBelow = (data) =>
+  config.makers === 'Below the lyrics' && isKnown(data) && !!(data.rows?.length || data.lines?.length)
+/** Fills the label below the lyrics. */
+const nameSource = (label, data) => nameLabel(label, data, 'Source: ')
+function nameLabel(label, { source, spotify, rows, lines }, before = '') {
+  const isLocal = source === 'local'
+  label.title = isLocal ? '' : `${spotify ? `Spotify ID ${spotify} · ` : ''}Double-click to copy /get-ttml`
+  label.textContent = before + (isLocal ? 'Local TTML' : SOURCE_NAMES[source] || source || 'Unknown source')
+  if (!isLocal && !rows?.length && lines?.length) label.append(' · Not synced')
+}
+
 /** The source of the lyrics shown, again after a message took its place. */
 export const showSource = () => renderSource(lastLyrics || {})
-function renderSource({ source, credits, spotify, rows, lines }) {
-  const isLocal = source === 'local'
-  const known = isLocal || source || (spotify && rows?.length)
-  const people = known && !isLocal && config.makers !== 'Below the lyrics' ? creditedPeople(credits) : []
-  const turns = people.length > 0 && config.makers === 'Taking turns'
+function renderSource(data) {
+  const shown = isKnown(data) && !isBelow(data)
+  const people = shown && data.source !== 'local' ? creditedPeople(data.credits) : []
+  const turns = people.length > 0 && config.makers === 'Alternating'
+  const below = lyricsBox.querySelector('.source')
+  if (below && isBelow(data)) nameSource(below, data)
   clearInterval(turning)
   if (turns) turning = setInterval(takeTurns, TURN)
   for (const label of [$('#source'), $('#fullSource')]) {
     label.classList.toggle('turns', turns)
     label.classList.remove('people')
-    label.title = known && !isLocal ? `${spotify ? `Spotify ID ${spotify} · ` : ''}Double-click to copy /get-ttml` : ''
-    label.textContent = isLocal ? 'Local TTML' : known ? SOURCE_NAMES[source] || source || 'Unknown source' : ''
-    if (!known || isLocal) continue
-    if (!rows?.length && lines?.length) label.append(' · Not synced')
+    label.title = label.textContent = ''
+    if (!shown) continue
+    nameLabel(label, data)
+    if (!people.length) continue
     const names = people.flatMap((person) => [` · ${person.role} `, personLink(person)])
     if (!turns) {
       label.append(...names)
@@ -140,27 +156,27 @@ function addSpotify({ spotify }) {
 
 // Double-clicking the lyrics' source copies "/get-ttml id:<Spotify ID>", after looking
 // for the ID when it did not come with the lyrics.
-for (const label of [$('#source'), $('#fullSource')]) {
-  label.ondblclick = async (event) => {
-    const lyrics = lastLyrics
-    if (!lyrics || lyrics.source === 'local' || !label.textContent || event.target.closest('a')) return
-    let { spotify } = lyrics
-    if (!spotify) {
-      label.textContent = 'Looking it up…'
-      const { art, artists, ...query } = track
-      spotify = await findSpotifyId({ ...query, isrc: query.isrc || songIsrc(query.id) }).catch(() => undefined)
-      if (lastLyrics !== lyrics) return
-      if (spotify) lyrics.spotify = spotify
-    }
-    let message = spotify === '' ? 'Not found on Spotify' : 'Could not look it up'
-    if (spotify) {
-      message = 'Copied!'
-      await navigator.clipboard.writeText('/get-ttml id:' + spotify).catch(() => (message = 'Could not copy'))
-    }
-    label.textContent = message
-    setTimeout(() => label.textContent === message && showSource(), 1500)
+async function copyCommand(event) {
+  const label = event.currentTarget
+  const lyrics = lastLyrics
+  if (!lyrics || lyrics.source === 'local' || !label.textContent || event.target.closest('a')) return
+  let { spotify } = lyrics
+  if (!spotify) {
+    label.textContent = 'Looking it up…'
+    const { art, artists, ...query } = track
+    spotify = await findSpotifyId({ ...query, isrc: query.isrc || songIsrc(query.id) }).catch(() => undefined)
+    if (lastLyrics !== lyrics) return
+    if (spotify) lyrics.spotify = spotify
   }
+  let message = spotify === '' ? 'Not found on Spotify' : 'Could not look it up'
+  if (spotify) {
+    message = 'Copied!'
+    await navigator.clipboard.writeText('/get-ttml id:' + spotify).catch(() => (message = 'Could not copy'))
+  }
+  label.textContent = message
+  setTimeout(() => label.textContent === message && showSource(), 1500)
 }
+$('#source').ondblclick = $('#fullSource').ondblclick = copyCommand
 
 // ------------------------------------------------------------ which lyrics
 

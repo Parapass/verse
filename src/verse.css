@@ -794,6 +794,9 @@ section:not([data-bg='Kawarp']) #warp,
   padding: 0 4px;
   letter-spacing: normal;
 }
+#lines .source {
+  user-select: none;
+}
 
 /* Lyrics without times: text to scroll, without lines to follow or press */
 #lines.unsynced {
