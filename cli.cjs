@@ -20,6 +20,7 @@ const assets = [
   'app/icon.cjs',
   'app/spicy.cjs',
   'app/wallet.py',
+  'app/fieldmenu.cjs',
   'app/window.cjs',
   'app/verification.cjs',
   'app/exclusive.cjs',

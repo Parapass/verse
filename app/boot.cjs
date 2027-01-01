@@ -5,6 +5,7 @@ const icon = process.platform === 'linux' ? require('./appicon.cjs') : null
 const spicy = require('./spicy.cjs')
 const identify = require('./verification.cjs')
 const exclusive = require('./exclusive.cjs')
+const fieldMenu = require('./fieldmenu.cjs')
 const update = require('./update.cjs')
 const broadcast = require('./broadcast.cjs')
 require('./window.cjs')
@@ -16,6 +17,7 @@ app.on('web-contents-created', (_event, contents) => {
   if (!['window', 'browserView'].includes(contents.getType())) return
   identify(contents.session, app.userAgentFallback)
   exclusive.attach(contents.session)
+  fieldMenu.attach(contents)
 
   let quiet
   let stopUpdates
