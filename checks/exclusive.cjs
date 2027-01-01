@@ -20,7 +20,11 @@ function prepare() {
   window.addEventListener('message', ({ data, ports }) => {
     if (data !== 'verse-exclusive') return
     window.port = ports[0]
+    window.chosen = []
     window.port.onmessage = ({ data }) => {
+      if (typeof data?.device === 'string') window.chosen.push(data.device)
+      if (typeof data?.lead === 'number') window.lead = data.lead
+      if (data === 'devices') window.port.postMessage({ type: 'devices', devices: window.devices })
       if (data !== 'users') return
       window.asked++
       window.port.postMessage({ type: 'users', users: window.users })
@@ -70,6 +74,55 @@ async function exercise(step) {
     window.port.postMessage({ type: 'users', users: null })
     await wait('unknown', () => says('Verse could not find out which apps are using your sound device.'))
   }
+}
+
+/** Runs in the page: the sound device in the settings. */
+async function choose() {
+  const root = document.querySelector('#verse-root').shadowRoot
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 150))
+  const select = () => root.querySelector('#fields select[aria-label="Output device"]')
+  const texts = () => [...select().options].map((option) => option.text).join()
+  const same = (label, actual, expected) => {
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) throw Error(label + ': ' + JSON.stringify(actual))
+  }
+  const open = async () => {
+    ;[...root.querySelectorAll('#prefs nav button')].find((each) => each.textContent === 'Tweaks').click()
+    await wait()
+  }
+  const dac = { name: 'dac', label: 'My DAC' }
+  const hdmi = { name: 'hdmi', label: 'Monitor' }
+  window.devices = [dac, hdmi]
+  root.querySelector('#settings').click()
+  await open()
+  same('the devices', [texts(), select().value], ['System default,My DAC,Monitor', ''])
+  select().value = 'hdmi'
+  select().dispatchEvent(new Event('change'))
+  await wait()
+  same('told once', window.chosen, ['', 'hdmi'])
+  window.devices = [dac]
+  await open()
+  same('one that is gone', [texts(), select().value], ['System default,My DAC,Monitor (not connected)', 'hdmi'])
+  window.devices = null
+  await open()
+  same('no answer', [texts(), select().value], ['System default,Monitor', 'hdmi'])
+  const slider = root.querySelector('#fields [data-setting=lead] input')
+  same('the delay at first', window.lead, 500)
+  slider.value = 800
+  slider.dispatchEvent(new Event('input'))
+  await wait()
+  same('another delay', window.lead, 800)
+  const flip = async () => {
+    root.querySelector('#fields input[data-module="exclusive"]').click()
+    await wait()
+  }
+  await flip()
+  same('hidden while off', select(), null)
+  await flip()
+  select().value = ''
+  select().dispatchEvent(new Event('change'))
+  await wait()
+  same('back to the default', window.chosen.at(-1), '')
+  root.querySelector('#prefs').close()
 }
 
 /** Runs in the page: Deezer goes from song to song of other kinds of files, each in a new
@@ -125,6 +178,22 @@ async function change() {
     if (element.muted !== !!muted) throw Error('Muted differently than asked')
     await wait(100)
   }
+  // While the device gets silence, the song waits and nothing is sent in its place.
+  let sent = 0
+  window.port.onmessage = ({ data }) => data instanceof Float32Array && (sent += data.length / 2)
+  const now = element
+  now.currentTime = 0
+  await wait(400)
+  window.port.postMessage({ type: 'lead', ms: 800 })
+  await wait(150)
+  const before = [now.currentTime, sent]
+  window.port.postMessage({ type: 'ahead' })
+  await wait(500)
+  const waited = [now.currentTime - before[0], sent - before[1]]
+  if (waited[0] > 0.05 || waited[1]) throw Error('It did not wait: ' + waited)
+  await wait(600)
+  if (now.currentTime - before[0] < 0.2 || sent === before[1]) throw Error('It did not go on')
+  if (sent - before[1] > 48000 * 0.8) throw Error('Silence in between: ' + (sent - before[1]))
   element.pause()
   const wanted = [
     [44100, true, false],
@@ -167,8 +236,11 @@ async function main() {
     clearInterval(repaint)
     writeFileSync(picture.replace('.png', `-${step}.png`), Buffer.from(data, 'base64'))
   }
+  await win.webContents.executeJavaScript(`(${choose})()`)
   await win.webContents.executeJavaScript(`(${change})()`, true)
-  console.log('Exclusive lossless: the message, its details, Close and songs of other kinds of files passed')
+  console.log(
+    'Exclusive lossless: the message, its details, Close, the device and songs of other kinds of files passed',
+  )
 }
 
 app

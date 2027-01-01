@@ -22,6 +22,12 @@ export const PAGES = {
 }
 let settingsPage = 'Lyrics'
 
+/** What goes below a tweak's switch while it is on, by module: `(fields) => …`. */
+export const BELOW = {
+  listening: (fields) =>
+    fields.append(settingControl({ key: 'listening', type: 'choice', label: 'Show', options: RANGE_NAMES })),
+}
+
 /** Settings that belong to the one they follow, and go below it. */
 const NESTED = new Set(['earlyAll', 'deezerTranslations', 'motion', 'soft', 'dim', 'light', 'place'])
 
@@ -86,8 +92,7 @@ function renderTweaks(fields) {
     if (shown.length) fields.append(h('h3', { textContent: heading }))
     for (const [ids, label, description] of shown) {
       addModuleSwitch(fields, ids, label, description)
-      if (ids[0] === 'listening' && enabled.listening)
-        nest(fields).append(settingControl({ key: 'listening', type: 'choice', label: 'Show', options: RANGE_NAMES }))
+      if (BELOW[ids[0]] && enabled[ids[0]]) BELOW[ids[0]](nest(fields))
     }
   }
 }

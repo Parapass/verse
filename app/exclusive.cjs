@@ -21,11 +21,15 @@ const PIPE = 65536
 const SETTLED = 1500
 const MAX_CHUNK = bytes(1000, 192000)
 
+/** A device that was idle for longer may have gone to sleep. */
+const AWAKE = 3000
+const MOST_LEAD = 2000
+
 const TRIES = 3
 /** In place of a player, between two tries. */
 const WAITING = {}
 
-const args = (alone, rate) => [
+const args = (alone, rate, device) => [
   '--playback',
   '--raw',
   '--rate=' + rate,
@@ -33,19 +37,31 @@ const args = (alone, rate) => [
   '--format=f32',
   '--latency=40ms',
   '--media-role=Music',
+  // Without one, PipeWire's default.
+  ...(device ? ['--target=' + device] : []),
   '-P',
   `{ node.name=Verse media.name=Deezer node.force-rate=${rate} state.restore-props=false${alone ? ' node.exclusive=true' : ''} }`,
   '-',
 ]
 
+/** Also of one that is not connected. */
+const isDevice = (name) => typeof name === 'string' && name.length <= 200 && !/[\x00-\x1f]/.test(name)
+
 const silent = (chunk) => chunk.every((byte) => byte === 0)
 
-/** Plays what it is given. `tell` hears { type: 'open', alone } and { type: 'failed' }. */
+/** Plays what it is given. `tell` hears { type: 'open', alone }, { type: 'failed' } and
+ *  { type: 'lead', ms }: that much silence goes first, and the song has to wait as long. */
 function createOutput(tell, run = spawn, now = Date.now) {
   let child = null
   /** Told to stop, and still using the device. */
   let leaving = null
   let rate = RATES[0]
+  /** The name of the sound device chosen, or none. */
+  let device = ''
+  /** Silence (ms) for a device that misses the start while it changes its rate. */
+  let lead = 0
+  /** What the device last played: { rate, device, at }. */
+  let awake = null
   let held = []
   let size = 0
   /** What a player got before it settled, for the next one if it is refused. */
@@ -62,7 +78,7 @@ function createOutput(tell, run = spawn, now = Date.now) {
       child = WAITING
       return
     }
-    const process = run(PLAYER, args(alone, rate), { stdio: ['pipe', 'ignore', 'pipe'] })
+    const process = run(PLAYER, args(alone, rate, device), { stdio: ['pipe', 'ignore', 'pipe'] })
     child = process
     let trouble = ''
     let over = false
@@ -75,6 +91,8 @@ function createOutput(tell, run = spawn, now = Date.now) {
       if (!inUse()) for (const run of waiters.splice(0)) run()
     }
     function ended(process) {
+      if (process.fed && now() - process.fed >= lead && (leaving === process || settled(process)))
+        awake = { rate: process.rate, device: process.device, at: now() }
       if (leaving === process) {
         leaving = null
         if (child === WAITING) open(true)
@@ -102,7 +120,11 @@ function createOutput(tell, run = spawn, now = Date.now) {
     process.on('exit', end)
     process.alone = alone
     process.opened = now()
+    Object.assign(process, { rate, device })
   }
+
+  /** The silence that the device needs now. */
+  const leadNow = () => (awake?.rate === rate && awake.device === device && now() - awake.at < AWAKE ? 0 : lead)
 
   const settled = (process) => now() - process.opened > SETTLED
 
@@ -128,6 +150,19 @@ function createOutput(tell, run = spawn, now = Date.now) {
       stop()
       rate = next
     },
+    setLead(ms) {
+      if (!(ms >= 0 && ms <= MOST_LEAD)) throw Error('Not a time')
+      lead = Math.round(ms)
+    },
+    /** The device for what comes next, by its name in PipeWire. */
+    setDevice(next) {
+      if (!isDevice(next)) throw Error('Not a device')
+      if (next === device) return
+      stop()
+      device = next
+      busy = 0
+      asked = false
+    },
     write(chunk) {
       if (!child) {
         failures = 0
@@ -140,7 +175,10 @@ function createOutput(tell, run = spawn, now = Date.now) {
         // Do not try for long again while the other app is there.
         if (!child.alone) busy = TRIES - 1
         tell({ type: 'open', alone: child.alone })
-        child.stdin.write(Buffer.concat(held))
+        const ms = leadNow()
+        if (ms) tell({ type: 'lead', ms })
+        child.stdin.write(Buffer.concat([Buffer.alloc(bytes(ms, rate)), ...held]))
+        child.fed = now()
         given = held
         held = null
         return
@@ -184,7 +222,7 @@ function createOutput(tell, run = spawn, now = Date.now) {
  *  { name, playing, recording } each, or null if that cannot be told. Whatever is
  *  linked to the device keeps it from being used alone, also while it is paused or
  *  only records what the device plays. */
-function deviceUsers(objects) {
+function deviceUsers(objects, chosen = '') {
   const info = (object) => object.info || {}
   const props = (object) => info(object).props || {}
   const ofType = (type) => objects.filter((object) => object?.type === 'PipeWire:Interface:' + type)
@@ -193,9 +231,11 @@ function deviceUsers(objects) {
   const links = ofType('Link').map((link) => [info(link)['output-node-id'], info(link)['input-node-id']])
   const isOwn = (id) => props(nodes.get(id) || {})['node.name'] === 'Verse'
 
-  const standard = ofType('Metadata')
-    .flatMap((object) => object.metadata || [])
-    .find((entry) => entry.key === 'default.audio.sink')?.value?.name
+  const standard =
+    chosen ||
+    ofType('Metadata')
+      .flatMap((object) => object.metadata || [])
+      .find((entry) => entry.key === 'default.audio.sink')?.value?.name
   const device =
     links.find(([from]) => isOwn(from))?.[1] ??
     [...nodes.values()].find((node) => standard && props(node)['node.name'] === standard)?.id
@@ -221,17 +261,37 @@ function deviceUsers(objects) {
   return [...users.values()]
 }
 
-/** Asks PipeWire. Resolves to null when it does not answer. */
-const findUsers = (run = execFile) =>
+/** The sound devices there are, from what pw-dump prints: { name, label } each. */
+function soundDevices(objects) {
+  const found = objects
+    .filter((object) => object?.type === 'PipeWire:Interface:Node')
+    .map((object) => object.info?.props || {})
+    .filter((props) => /^Audio\/(Sink|Duplex)$/.test(props['media.class']) && props['node.name'])
+    .map((props) => ({
+      name: String(props['node.name']),
+      short: String(props['node.nick'] || props['node.description'] || props['node.name']).slice(0, 80),
+      long: String(props['node.description'] || props['node.name']).slice(0, 80),
+    }))
+  // The short name, unless two have the same.
+  const isAlone = ({ short }) => found.filter((other) => other.short === short).length === 1
+  return found.map((device) => ({ name: device.name, label: isAlone(device) ? device.short : device.long }))
+}
+
+/** Asks PipeWire, and gives what it prints to `read`. Resolves to null when it does not
+ *  answer. */
+const ask = (run, read) =>
   new Promise((resolve) => {
     run(DUMP, ['--no-colors'], { timeout: 3000, maxBuffer: 64 * 1024 * 1024 }, (error, text) => {
       try {
-        resolve(error ? null : deviceUsers(JSON.parse(text)))
+        resolve(error ? null : read(JSON.parse(text)))
       } catch {
         resolve(null)
       }
     })
   })
+
+const findUsers = (run = execFile, device = '') => ask(run, (objects) => deviceUsers(objects, device))
+const findDevices = (run = execFile) => ask(run, soundDevices)
 
 /** The samples in a message of the page, or null. */
 function samples(data) {
@@ -243,7 +303,8 @@ function samples(data) {
 const LINGER = 1000
 const LOOKS = 12
 
-function connect(port, run, users = findUsers) {
+function connect(port, run, users = (device) => findUsers(execFile, device), devices = findDevices) {
+  let device = ''
   let looks = 0
   let timer
   const settle = () => {
@@ -254,7 +315,7 @@ function connect(port, run, users = findUsers) {
   /** Shared: if only Deezer itself is in the way, wait until it is not. */
   async function look(message) {
     const mine = (timer = setTimeout(() => {}, 0))
-    const found = await users().catch(() => null)
+    const found = await users(device).catch(() => null)
     if (timer !== mine) return
     timer = null
     const own = found?.every(({ name, recording }) => name === 'Deezer' && !recording)
@@ -279,7 +340,12 @@ function connect(port, run, users = findUsers) {
       const chunk = samples(data)
       if (chunk) output.write(chunk)
       else if (data?.rate) output.setRate(data.rate)
-      else if (data === 'flush') output.flush()
+      else if (typeof data?.lead === 'number') output.setLead(data.lead)
+      else if (typeof data?.device === 'string') {
+        settle()
+        output.setDevice(data.device)
+        device = data.device
+      } else if (data === 'flush') output.flush()
       else if (data === 'ended') output.ended()
       else if (data === 'stop') {
         settle()
@@ -289,9 +355,14 @@ function connect(port, run, users = findUsers) {
         output.stop()
         output.whenFree(() => port.postMessage({ type: 'free' }))
       } else if (data === 'users') {
-        users()
+        users(device)
           .catch(() => null)
           .then((found) => port.postMessage({ type: 'users', users: found }))
+          .catch(() => {})
+      } else if (data === 'devices') {
+        devices()
+          .catch(() => null)
+          .then((found) => port.postMessage({ type: 'devices', devices: found }))
           .catch(() => {})
       }
     } catch {
@@ -330,4 +401,4 @@ function listen(ipcMain) {
   })
 }
 
-module.exports = { attach, available, connect, createOutput, deviceUsers, findUsers, listen, samples }
+module.exports = { attach, available, connect, createOutput, deviceUsers, findUsers, listen, samples, soundDevices }

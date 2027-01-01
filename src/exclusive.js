@@ -2,9 +2,14 @@
 // at the song's own sample rate, before the browser converts it. Once an element's
 // sound is taken from it, it cannot be given back, so when this is off it goes to
 // the browser's normal output from here.
+import { range } from '../shared/settings.js'
+import { h } from '../shared/util.js'
 import { audioElement, withAudioElement } from './audio-element.js'
+import { emit, on } from './core/app.js'
+import { config, saveConfig } from './core/config.js'
 import { enabled, mountModule } from './core/modules.js'
 import { say } from './core/notice.js'
+import { BELOW, settingControl, settingRow } from './settings.js'
 
 /** From the element to the ear: what exclusive.cjs holds, and PipeWire. */
 const DELAY = 0.25
@@ -14,7 +19,7 @@ const PAUSE = 5000
 // Reads the sound of a song and passes it on in blocks of 20 ms. While there is
 // none, as in a pause, it sends silence, so that the device is not kept waiting.
 const WORKER = `
-let out, reader, rate = 0, block, size = 0, last = 0
+let out, reader, hold = false, rate = 0, block, size = 0, last = 0
 const post = () => { if (size) out.postMessage(block.subarray(0, size)); size = 0 }
 async function read(stream) {
   const mine = (reader = stream.getReader())
@@ -47,7 +52,7 @@ function stop() {
 }
 setInterval(() => {
   const now = performance.now()
-  if (!last || now - last < 100) return
+  if (hold || !last || now - last < 100) return
   post()
   out.postMessage(new Float32Array(Math.min(Math.round(((now - last) / 1000) * rate), rate / 2) * 2))
   last = now
@@ -56,6 +61,9 @@ onmessage = ({ data }) => {
   if (data.out) {
     out = data.out
     out.onmessage = ({ data }) => postMessage(data)
+  } else if ('hold' in Object(data)) {
+    hold = data.hold
+    if (last) last = performance.now()
   } else if (data.stream) {
     const before = last
     stop()
@@ -112,8 +120,8 @@ async function route() {
   if (!audio) return
   const mine = ++turn
   const { context, element } = audio
-  const on = enabled.exclusive && !audio.failed
-  if (!on) {
+  const use = enabled.exclusive && !audio.failed
+  if (!use) {
     // The browser gets no sound, for good, from a device that is still held by
     // exclusive.cjs. The element waits as long as the context does.
     await context.suspend()
@@ -122,10 +130,10 @@ async function route() {
     await release()
     if (mine !== turn) return
   }
-  await context.setSinkId(on ? { type: 'none' } : '')
+  await context.setSinkId(use ? { type: 'none' } : '')
   if (mine !== turn) return
   await context.resume()
-  send(on && !element.paused)
+  send(use && !element.paused)
 }
 
 /** What "View details" shows for the apps that exclusive.cjs found. */
@@ -139,8 +147,25 @@ function usersText(users) {
   return ['Using your sound device:', ...users.map(line)].join('\n')
 }
 
+/** The song waits while the sound device gets silence. No more of that from the worker:
+ *  it would come after the start of the song. */
+let leading = 0
+async function waitForLead(ms) {
+  const mine = ++leading
+  const routed = turn
+  worker.postMessage({ hold: true })
+  await audio?.context.suspend()
+  await new Promise((resolve) => setTimeout(resolve, ms))
+  if (mine !== leading) return
+  leading = 0
+  worker.postMessage({ hold: false })
+  if (routed === turn) audio?.context.resume()
+}
+
 function hear({ data }) {
-  if (data.type === 'ahead') {
+  if (data.type === 'lead') waitForLead(data.ms)
+  else if (data.type === 'ahead') {
+    if (leading) return
     // Nothing is lost: the element waits too.
     audio.context.suspend().then(() => setTimeout(() => audio.context.resume(), 60))
   } else if (data.type === 'open') {
@@ -153,6 +178,8 @@ function hear({ data }) {
     }
   } else if (data.type === 'free') {
     freed()
+  } else if (data.type === 'devices') {
+    listed(data.devices)
   } else if (data.type === 'users') {
     say(usersText(data.users), 20, ['Close', () => say('')])
   } else if (data.type === 'failed') {
@@ -169,6 +196,52 @@ function start() {
   const { port1, port2 } = new MessageChannel()
   window.postMessage('verse-exclusive', location.origin, [port1])
   worker.postMessage({ out: port2 }, [port2])
+  worker.postMessage({ lead: config.lead })
+  worker.postMessage({ device: (device = config.output) })
+}
+
+// ------------------------------------------------------- the sound device
+
+/** The one that exclusive.cjs was told to use, '' for the system's default. */
+let device = ''
+on('config', () => {
+  worker?.postMessage({ lead: config.lead })
+  if (!worker || device === config.output) return
+  worker.postMessage({ device: (device = config.output) })
+  told = false
+  if (!audio?.failed) return
+  audio.failed = false
+  route()
+})
+
+/** Hears which devices there are, once they were asked for. */
+let listed = () => {}
+
+/** Below the switch. */
+BELOW.exclusive = (fields) => {
+  const select = h('select', { 'aria-label': 'Output device' })
+  const fill = (devices) => {
+    const { output, outputName } = config
+    select.replaceChildren(new Option('System default', ''))
+    for (const { name, label } of devices || []) select.add(new Option(label, name))
+    if (output && !devices?.some(({ name }) => name === output))
+      select.add(new Option((outputName || output) + (devices ? ' (not connected)' : ''), output))
+    select.value = output
+  }
+  fill(null)
+  select.onchange = () => {
+    config.output = select.value
+    config.outputName = select.value && select.selectedOptions[0].text.replace(/ \(not connected\)$/, '')
+    saveConfig()
+    emit('config', 'output')
+  }
+  listed = fill
+  worker?.postMessage('devices')
+  const lead = {
+    ...range('Delay before playing', 'lead', 0, 2000, 100, ' ms'),
+    about: 'For DACs that miss the start of a song when the sample rate changes.',
+  }
+  fields.append(settingRow('Output device', '', select), settingControl(lead))
 }
 
 /** Take the sound of `element`, and no more of the one before (audio-element.js). */

@@ -16,6 +16,10 @@ export const DEFAULTS = {
   fps: 120,
   makers: 'Above',
   listening: 'All time',
+  // The sound device of exclusive lossless, '' for the system's default.
+  output: '',
+  outputName: '',
+  lead: 500,
   scrobbleAt: 50,
   scrobbleLong: true,
   scrobbleMain: true,

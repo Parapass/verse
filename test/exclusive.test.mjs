@@ -191,6 +191,98 @@ test('exclusive: tells the page who uses the device, also when that fails', asyn
   }
 })
 
+test('exclusive: plays on the device chosen, after the rest on the one before', () => {
+  const { runs, output } = setup()
+  const target = (run) => run.args.find((arg) => arg.startsWith('--target='))
+  output.write(chunk(300))
+  output.setDevice('')
+  assert.deepEqual([runs[0].ended, target(runs[0])], [undefined, undefined])
+  output.setDevice('hdmi')
+  output.write(chunk(300))
+  assert.deepEqual([runs.length, runs[0].ended], [1, true])
+  runs[0].emit('exit', 0)
+  assert.deepEqual([target(runs[1]), runs[1].exclusive], ['--target=hdmi', true])
+  for (const name of [null, 5, 'a\nb', 'x'.repeat(201)]) assert.throws(() => output.setDevice(name))
+})
+
+test('exclusive: gives the device silence first when it changes its rate', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1e6 })
+  const { told, runs, output } = setup()
+  const leads = () => told.filter(({ type }) => type === 'lead').length
+  output.setLead(500)
+  output.write(chunk(300))
+  assert.equal(runs[0].written, chunk(500).length + chunk(300).length)
+  assert.deepEqual(told.at(-1), { type: 'lead', ms: 500 })
+  const again = (i, wait = 0) => {
+    runs[i].emit('exit', 0)
+    t.mock.timers.tick(wait)
+    output.write(chunk(300))
+  }
+  t.mock.timers.tick(2000)
+  output.flush()
+  again(0)
+  assert.deepEqual([leads(), runs[1].written], [1, chunk(300).length], 'not after a seek')
+  t.mock.timers.tick(100)
+  output.flush()
+  again(1)
+  assert.equal(leads(), 1, 'nor after another right away')
+  t.mock.timers.tick(2000)
+  output.setRate(96000)
+  runs[2].emit('exit', 0)
+  for (let i = 0; i < 3; i++) output.write(chunk(300))
+  assert.equal(leads(), 2, 'another rate')
+  t.mock.timers.tick(2000)
+  output.stop()
+  runs[3].emit('exit', 0)
+  t.mock.timers.tick(5000)
+  for (let i = 0; i < 3; i++) output.write(chunk(300))
+  assert.equal(leads(), 3, 'after a while')
+  for (const ms of [-1, 2001, NaN]) assert.throws(() => output.setLead(ms))
+})
+
+test('exclusive: lists the sound devices, and who uses the one chosen', async () => {
+  const objects = [
+    node(1, 'running', { 'node.name': 'dac', 'node.nick': 'DAC', 'media.class': 'Audio/Sink' }),
+    node(2, 'idle', {
+      'node.name': 'a',
+      'node.nick': 'HDMI',
+      'node.description': 'First',
+      'media.class': 'Audio/Sink',
+    }),
+    node(3, 'idle', {
+      'node.name': 'b',
+      'node.nick': 'HDMI',
+      'node.description': 'Second',
+      'media.class': 'Audio/Sink',
+    }),
+    node(4, 'idle', { 'node.name': 'mic', 'media.class': 'Audio/Source' }),
+    node(5, 'running', { 'application.name': 'mpv' }),
+    link(5, 2),
+  ]
+  assert.deepEqual(exclusive.soundDevices(objects), [
+    { name: 'dac', label: 'DAC' },
+    { name: 'a', label: 'First' },
+    { name: 'b', label: 'Second' },
+  ])
+  assert.deepEqual(exclusive.deviceUsers(objects, 'dac'), [])
+  assert.equal(exclusive.deviceUsers(objects, 'a')[0].name, 'mpv')
+
+  const { runs, run } = setup()
+  const port = Object.assign(new EventEmitter(), { start() {}, told: [], postMessage: (data) => port.told.push(data) })
+  const asked = []
+  exclusive.connect(
+    port,
+    run,
+    async (name) => (asked.push(name), []),
+    async () => [{ name: 'a', label: 'First' }],
+  )
+  for (const data of [{ device: 'a' }, new Float32Array(44100), 'users', 'devices']) port.emit('message', { data })
+  await new Promise((done) => setTimeout(done))
+  assert.ok(runs[0].args.includes('--target=a'))
+  assert.deepEqual(asked, ['a'])
+  assert.deepEqual(port.told.at(-1), { type: 'devices', devices: [{ name: 'a', label: 'First' }] })
+})
+
 test("exclusive: waits for Deezer's own output to close, and only names other apps", async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const rest = () => new Promise((done) => setImmediate(done))
