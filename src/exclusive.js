@@ -20,6 +20,15 @@ const PAUSE = 5000
 // none, as in a pause, it sends silence, so that the device is not kept waiting.
 const WORKER = `
 let out, reader, hold = false, rate = 0, block, size = 0, last = 0
+// The browser makes a 16-bit sample a number by dividing it by 32768, but by 32767 when it
+// is above zero. Those come out a little too loud, and no longer whole steps for the
+// device. Undone here when all of a piece fits that, which no other kind of sound does.
+const STEP = Math.fround(1 / 32767)
+const from16 = (plane) => plane.every((x) => x > 0 ? Math.fround(Math.round(x * 32767) * STEP) === x : Number.isInteger(x * 32768))
+const restore = (planes) => {
+  if (!planes.every(from16)) return
+  for (const plane of planes) for (let i = 0; i < plane.length; i++) if (plane[i] > 0) plane[i] = Math.round(plane[i] * 32767) / 32768
+}
 const post = () => { if (size) out.postMessage(block.subarray(0, size)); size = 0 }
 async function read(stream) {
   const mine = (reader = stream.getReader())
@@ -37,6 +46,7 @@ async function read(stream) {
     if (planes[0]?.length !== frames) planes = [new Float32Array(frames), new Float32Array(frames)]
     for (const i of [0, 1]) value.copyTo(planes[i], { planeIndex: Math.min(i, channels - 1), format: 'f32-planar' })
     value.close()
+    restore(planes)
     for (let i = 0; i < frames; i++) {
       block[size++] = planes[0][i]
       block[size++] = planes[1][i]

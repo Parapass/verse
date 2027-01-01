@@ -1,6 +1,8 @@
 // Run with Electron and a temporary --user-data-dir. No live Deezer profile, and
 // nothing is played. Add a file name to save pictures of the messages there.
 const { app, BrowserWindow, session } = require('electron')
+// Should a song get past Verse, it is not heard either.
+app.commandLine.appendSwitch('mute-audio')
 const { writeFileSync } = require('node:fs')
 const renderer = require('../app/renderer.cjs')
 
@@ -151,7 +153,10 @@ async function change() {
   }
   let rate = 0
   let heard = 0
+  let uneven = 0
   window.port.onmessage = ({ data }) => {
+    // The songs have 16 bits, and so has what is sent.
+    if (data instanceof Float32Array) uneven += data.filter((sample) => !Number.isInteger(sample * 32768)).length
     if (data.rate) rate = data.rate
     else if (data instanceof Float32Array && data.some((sample) => Math.abs(sample) > 0.01)) heard += data.length / 2
   }
@@ -178,6 +183,7 @@ async function change() {
     if (element.muted !== !!muted) throw Error('Muted differently than asked')
     await wait(100)
   }
+  if (uneven) throw Error(uneven + ' samples are not those of the song')
   // While the device gets silence, the song waits and nothing is sent in its place.
   let sent = 0
   window.port.onmessage = ({ data }) => data instanceof Float32Array && (sent += data.length / 2)
