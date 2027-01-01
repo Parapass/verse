@@ -107,14 +107,19 @@ async function main() {
   }
   await point('#source')
   step('pointed at, the people', await seen(), [PEOPLE, WRITTEN])
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < 10; i++) {
     await wait(500)
     assert.deepEqual(await seen(), [PEOPLE, WRITTEN], 'for as long as it is')
   }
   console.log('ok for as long as it is')
   await point('#lines')
-  for (let i = 0; i < 12 && (await seen())[0] !== SOURCE; i++) await wait(400)
-  step('then they take turns again', await seen(), [SOURCE, WRITTEN])
+  // Left during the people's turn, which began 4 seconds in.
+  await wait(300)
+  step('then the source, whoever had the turn', await seen(), [SOURCE, WRITTEN])
+  await wait(2200)
+  step('for a full turn', await seen(), [SOURCE, WRITTEN])
+  await wait(2000)
+  step('and they take turns again', await seen(), [PEOPLE, WRITTEN])
   await choose('Above')
   await choose('Alternating')
   const height = () => run(`${root}.querySelector('#source').offsetHeight`)

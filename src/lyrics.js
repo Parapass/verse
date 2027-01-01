@@ -106,6 +106,16 @@ function takeTurns() {
   }
 }
 
+// After pointing at it, the source is back for a full turn.
+for (const label of [$('#source'), $('#fullSource')]) {
+  label.onpointerleave = () => {
+    if (!label.matches('.turns')) return
+    label.classList.remove('people')
+    clearInterval(turning)
+    turning = setInterval(takeTurns, TURN)
+  }
+}
+
 const isKnown = ({ source, spotify, rows }) => !!(source || (spotify && rows?.length))
 /** Whether the source and the people go after the songwriters. Without lyrics there is
  *  nothing to go below. */
