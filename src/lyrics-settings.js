@@ -48,8 +48,7 @@ function renderSourceOrder(fields) {
   }
 }
 
-function renderSources(fields) {
-  renderSourceOrder(fields)
+function renderSavedSources(fields) {
   // Only builds without a key of their own ask for one.
   if (!hasServerKey() || clientKey()) {
     if (!hasLibraryKey()) fields.append(clientKeyRow())
@@ -250,20 +249,18 @@ $('#remove').onclick = () => {
 }
 
 const shared = lyricsSettings(FONTS, 'Click')
-const timing = shared.indexOf('Timing')
+const scrolling = shared.indexOf('Scrolling')
 PAGES.Lyrics.items.push(
-  ...shared.slice(0, timing),
-  choice('Uploader and maker', 'makers', ['Always', 'Taking turns', 'Below the lyrics']),
-  ...shared.slice(timing),
-  range('Refresh rate', 'fps', 15, 240, 15, ' fps'),
-  (fields) =>
-    fields.append(
-      note(
-        'How often words light up. Lower is easier on your computer, higher is smoother, up to what your screen can show.',
-      ),
-    ),
+  ...shared.slice(0, scrolling),
+  {
+    ...range('Refresh rate', 'fps', 15, 240, 15, ' fps'),
+    about: 'How often words light up. Lower is easier on your computer, higher is smoother.',
+  },
+  ...shared.slice(scrolling),
   'This song',
   renderSongSettings,
-  'Source order',
-  renderSources,
+  'Sources',
+  renderSourceOrder,
+  choice('Uploader and maker', 'makers', ['Always', 'Taking turns', 'Below the lyrics']),
+  renderSavedSources,
 )

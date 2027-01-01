@@ -22,6 +22,9 @@ export const PAGES = {
 }
 let settingsPage = 'Lyrics'
 
+/** Settings that belong to the one they follow, and go below it. */
+const NESTED = new Set(['earlyAll', 'deezerTranslations', 'motion', 'soft', 'dim', 'light', 'place'])
+
 /** Hide settings that do nothing with the current choices. */
 function updateDependentControls() {
   const textured = ['Artwork', 'Kawarp'].includes(config.bg) && enabled.lyrics
@@ -49,6 +52,15 @@ function updateDependentControls() {
 
 export const note = (text) => h('p', { class: 'hint', textContent: text })
 
+/** Where the settings that belong to the one before go: set in, below it. */
+export function nest(fields) {
+  const inside = h('div', { class: 'nested', role: 'group' })
+  const owner = fields.lastElementChild?.querySelector('b, .name')?.textContent
+  if (owner) inside.ariaLabel = owner
+  fields.append(inside)
+  return inside
+}
+
 /** A row like that of a module: a name and what it is about, if that needs saying,
  *  then its controls. */
 export const settingRow = (label, about, ...controls) =>
@@ -60,7 +72,6 @@ export const settingRow = (label, about, ...controls) =>
   )
 
 function renderModuleSettings(fields) {
-  fields.append(note('Turn Verse features on or off. Changes apply immediately and are saved in this Deezer profile.'))
   addSwitches(fields, MODULE_SPECS)
 }
 
@@ -76,7 +87,7 @@ function renderTweaks(fields) {
     for (const [ids, label, description] of shown) {
       addModuleSwitch(fields, ids, label, description)
       if (ids[0] === 'listening' && enabled.listening)
-        fields.append(settingControl({ key: 'listening', type: 'choice', label: 'Show', options: RANGE_NAMES }))
+        nest(fields).append(settingControl({ key: 'listening', type: 'choice', label: 'Show', options: RANGE_NAMES }))
     }
   }
 }
@@ -120,9 +131,12 @@ function fillSlider(input) {
   input.style.setProperty('--at', ((value - min) / (max - min)) * 100 + '%')
 }
 
+/** `item.about` is what it does, if that needs saying. */
 export function settingControl(item) {
   const { key, type } = item
-  const row = h('label', { textContent: item.label, dataset: { setting: key } })
+  const about = item.about ? [h('small', { textContent: item.about })] : []
+  const name = h('span', { class: 'name' }, item.label, ...about)
+  const row = h('label', { dataset: { setting: key } }, name)
   let input
   if (type === 'choice') {
     input = h('select')
@@ -169,7 +183,14 @@ export function renderSettings() {
       if (focused) tab.focus({ preventScroll: true })
     }
   }
+  let nested = null
   for (const item of PAGES[settingsPage].items) {
+    if (NESTED.has(item.key)) {
+      nested ??= nest(fields)
+      nested.append(settingControl(item))
+      continue
+    }
+    nested = null
     if (typeof item === 'string') fields.append(h('h3', { textContent: item, dataset: { setting: item } }))
     else if (typeof item === 'function') item(fields)
     else fields.append(settingControl(item))

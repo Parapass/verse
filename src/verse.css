@@ -920,11 +920,22 @@ section:not([data-bg='Kawarp']) #warp,
   overflow: auto;
   overscroll-behavior: contain;
 }
+/* A line between groups, as on Deezer's pages */
 #fields h3 {
-  margin: 32px 0 8px;
+  margin: 24px 0 8px;
+  padding-top: 24px;
+  border-top: 1px solid var(--divider);
 }
 #fields h3:first-child {
-  margin-top: 16px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border: 0;
+}
+/* Settings that belong to the one above */
+#fields .nested {
+  margin-left: 8px;
+  padding-left: 16px;
+  border-left: 1px solid var(--divider);
 }
 #fields .hint {
   margin: 8px 0;
@@ -938,8 +949,9 @@ section:not([data-bg='Kawarp']) #warp,
   min-height: 48px;
   padding: 4px 0;
 }
-#fields label > :first-child {
-  margin-left: auto;
+#fields label > .name {
+  flex: auto;
+  min-width: 0;
 }
 #fields label > :is(input, select, output) {
   flex-shrink: 0;
@@ -1019,7 +1031,7 @@ section:not([data-bg='Kawarp']) #warp,
 #fields .row > button {
   flex: none;
 }
-#fields :is(.module, .row > span) small {
+#fields :is(.module, .row > span, .name) small {
   display: block;
   color: var(--text-soft);
   font: var(--small-regular);

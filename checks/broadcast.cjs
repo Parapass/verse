@@ -155,7 +155,7 @@ async function main() {
   await run('window.sound.paused = true')
   assert.equal((await ask()).song, null, 'Nothing while paused')
   // Every row of Discord's as high, and its controls ending at one line.
-  const rows = await run(`[...${root}.querySelectorAll('#fields > *')].slice(-5).map((row) => {
+  const rows = await run(`[...${root}.querySelectorAll('#fields .nested > *')].slice(-4).map((row) => {
     const { height } = row.getBoundingClientRect()
     return [height, row.lastElementChild?.getBoundingClientRect().right]
   })`)

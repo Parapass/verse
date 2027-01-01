@@ -9,7 +9,7 @@ import { enabled, mountModule } from './core/modules.js'
 import { spotifyId } from './lyrics.js'
 import { watchPlays } from './plays.js'
 import { countsAsPlayed, songToScrobble } from './scrobble-rules.js'
-import { PAGES, addModuleSwitch, renderSettings, settingControl, settingRow, settingsDialog } from './settings.js'
+import { PAGES, addModuleSwitch, nest, renderSettings, settingControl, settingRow, settingsDialog } from './settings.js'
 
 let events = []
 let state = null
@@ -142,9 +142,10 @@ for (const [heading, id] of [
   PAGES.Sharing.items.push(heading, (fields) => {
     addModuleSwitch(fields, id, SHARING[id], id === 'discord' && discordProblem())
     if (!enabled[id]) return
+    const inside = nest(fields)
     for (const item of SETTINGS[id]) {
-      if (typeof item === 'function') item(fields)
-      else fields.append(settingControl(item))
+      if (typeof item === 'function') item(inside)
+      else inside.append(settingControl(item))
     }
   })
 }

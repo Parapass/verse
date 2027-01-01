@@ -74,7 +74,7 @@ If Deezer doesn't start or play, quit it and uninstall Verse.
 
 ## Lyrics
 
-Lyrics come from [Spicy Lyrics](https://spicylyrics.org), or from Apple Music (through [lrc.red](https://lrc.red)) or Deezer when Spicy Lyrics has none. You can change that order, or turn sources off, under **Verse settings › Lyrics › Source order**. Translations come from [lrc.red](https://lrc.red) or Deezer.
+Lyrics come from [Spicy Lyrics](https://spicylyrics.org), or from Apple Music (through [lrc.red](https://lrc.red)) or Deezer when Spicy Lyrics has none. You can change that order, or turn sources off, under **Verse settings › Lyrics › Sources**. Translations come from [lrc.red](https://lrc.red) or Deezer.
 
 - Click a line to jump to it.
 - When only the text of a song is available, Verse shows it marked **Not synced**. It doesn't follow the song, so you scroll it yourself.
