@@ -13,7 +13,11 @@ export const MODULE_SPECS = {
 export const TWEAKS = {
   Sound: [
     [['quality'], 'Sound quality', 'The playing song’s format in the player bar, such as FLAC, 24-bit / 96 kHz.'],
-    [['exclusive'], 'Exclusive lossless', 'Songs in their original quality, with no other apps mixed in.'],
+    [
+      ['exclusive'],
+      'Exclusive lossless',
+      'Gives Deezer full access to your audio device for bit-perfect sound. Other apps can’t play sound while Deezer is playing.',
+    ],
   ],
   Songs: [
     [['details'], 'Track details', 'Label, ISRC, UPC and release dates, from any track’s menu.'],
