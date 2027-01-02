@@ -14,6 +14,10 @@ const FRAME = 8 // two 32-bit samples
 const bytes = (ms, rate) => Math.round((rate * ms) / 1000) * FRAME
 /** Collected before the first is played, so that a late one makes no gap. */
 const HOLD = 250
+/** Without PipeWire, which makes its player run on time. src/exclusive.js knows both. */
+const HOLD_DIRECT = 400
+/** More than this (ms) beyond that, and a seek would be heard too late. */
+const SPARE = 300
 /** More waiting than this, and the page runs ahead of the sound device. The first
  *  part is in the pipe, which does not say how full it is. */
 const AHEAD = 400
@@ -129,6 +133,7 @@ function createOutput(tell, run = spawn, now = Date.now, card = null) {
     process.on('error', end)
     process.on('exit', end)
     process.alone = alone
+    process.direct = direct
     process.opened = now()
     Object.assign(process, { rate, device })
     // Taking the card took a while, and the page went on: it waits that long now.
@@ -140,6 +145,25 @@ function createOutput(tell, run = spawn, now = Date.now, card = null) {
 
   /** The silence that the device needs now. */
   const leadNow = () => (awake?.rate === rate && awake.device === device && now() - awake.at < AWAKE ? 0 : lead)
+
+  /** How much (ms) a device without PipeWire still has to play, or null if it can't be told. */
+  function waitingIn(process) {
+    const status = process.direct && process.fed ? process.status?.() : null
+    if (!status) return null
+    // Once it ran dry, all there is since is in the device.
+    if (process.run !== status.run) {
+      process.before = process.run === undefined ? 0 : process.sent - status.frames - status.queued
+      process.run = status.run
+    }
+    return ((process.sent - process.before - status.frames) / process.rate) * 1000
+  }
+  function feed(process, chunk) {
+    process.sent = (process.sent || 0) + chunk.length / FRAME
+    process.stdin.write(chunk)
+  }
+  /** Where nobody hears it: silence, until as much is waiting as there should be. */
+  const refill = (process, waiting) =>
+    waiting < HOLD_DIRECT - 10 && feed(process, Buffer.alloc(bytes(HOLD_DIRECT - waiting, process.rate)))
 
   const settled = (process) => now() - process.opened > SETTLED
 
@@ -162,7 +186,9 @@ function createOutput(tell, run = spawn, now = Date.now, card = null) {
     setRate(next) {
       if (!RATES.includes(next)) throw Error('Unknown rate')
       if (next === rate) return
-      stop()
+      // After a skip, the rest of the song before is not wanted.
+      if (child?.skipped && now() - child.skipped < SETTLED) close().kill('SIGKILL')
+      else stop()
       rate = next
     },
     setLead(ms) {
@@ -196,13 +222,13 @@ function createOutput(tell, run = spawn, now = Date.now, card = null) {
       if (held) {
         held.push(chunk)
         size += chunk.length
-        if (size < bytes(HOLD, rate) || child === WAITING) return
+        if (size < bytes(direct ? HOLD_DIRECT : HOLD, rate) || child === WAITING) return
         // Do not try for long again while the other app is there.
         if (!child.alone) busy = TRIES - 1
         tell({ type: 'open', alone: child.alone })
         const ms = leadNow()
         if (ms) tell({ type: 'lead', ms })
-        child.stdin.write(Buffer.concat([Buffer.alloc(bytes(ms, rate)), ...held]))
+        feed(child, Buffer.concat([Buffer.alloc(bytes(ms, rate)), ...held]))
         child.fed = now()
         child.lead = ms
         given = held
@@ -215,6 +241,13 @@ function createOutput(tell, run = spawn, now = Date.now, card = null) {
         failures = 0
         if (child.alone) asked = false
       }
+      if (child.direct) {
+        const waiting = waitingIn(child)
+        if (waiting > HOLD_DIRECT + SPARE) tell({ type: 'ahead' })
+        feed(child, chunk)
+        if (waiting !== null && silent(chunk)) refill(child, waiting + chunk.length / bytes(1, rate))
+        return
+      }
       const waiting = child.stdin.writableLength
       if (waiting + PIPE > bytes(AHEAD, rate)) tell({ type: 'ahead' })
       child.stdin.write(chunk)
@@ -223,6 +256,14 @@ function createOutput(tell, run = spawn, now = Date.now, card = null) {
     },
     /** Drop what has not been heard yet, as after a seek. */
     flush() {
+      // Opening a device again can take a second. What it has is over sooner.
+      const waiting = child && child !== WAITING && !held ? waitingIn(child) : null
+      if (waiting !== null && waiting <= HOLD_DIRECT + SPARE) {
+        given = []
+        child.skipped = now()
+        refill(child, waiting)
+        return
+      }
       close()?.kill('SIGKILL')
     },
     stop,

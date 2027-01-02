@@ -22,6 +22,9 @@ const FORMATS = {
 /** The card is given back this long (ms) after the last sound. */
 const KEEP = 1000
 const PATIENCE = 2500
+/** What the device itself holds (µs). The player has no say over when it runs, and on a
+ *  busy computer that can be late. */
+const BUFFER = 300000
 const READY = 400
 
 const available = () => [PLAYER, RESERVE, TIE].every((file) => fs.existsSync(file))
@@ -62,9 +65,25 @@ function formatFor(text, rate) {
   )
 }
 
+/** What a playing device says of itself: `run` changes when it ran dry and started anew,
+ *  `frames` were heard since and `queued` are in it. Null while it does not play. */
+function readStatus(text) {
+  const value = (name) => text.match(new RegExp(`^${name}\\s*: *(\\S+)`, 'm'))?.[1]
+  if (value('state') !== 'RUNNING') return null
+  const frames = Number(value('hw_ptr'))
+  return { run: value('trigger_time'), frames, queued: Number(value('appl_ptr')) - frames }
+}
+function statusOf(card, device) {
+  try {
+    return readStatus(fs.readFileSync(`/proc/asound/card${card}/pcm${device}p/sub0/status`, 'utf8'))
+  } catch {
+    return null
+  }
+}
+
 /** `dump` resolves to what pw-dump prints, parsed. */
-function createAlsa(dump, run = spawn, wait = PATIENCE) {
-  /** { asked, name, label, card, device, process } */
+function createAlsa(dump, run = spawn, wait = PATIENCE, status = statusOf) {
+  /** { asked, name, label, card, device, process, formats }, the last by rate */
   let held = null
   let idle
   let playing = 0
@@ -132,7 +151,7 @@ function createAlsa(dump, run = spawn, wait = PATIENCE) {
     const place = locate((await dump()) || [], asked)
     if (!place) throw Error('Not a device of ALSA')
     const process = await reserve(place.card)
-    const mine = { ...place, asked, process }
+    const mine = { ...place, asked, process, formats: new Map() }
     process.once('exit', () => held === mine && (held = null))
     return (held = mine)
   }
@@ -159,6 +178,17 @@ function createAlsa(dump, run = spawn, wait = PATIENCE) {
     }
   }
 
+  /** The format for a rate, or ''. Asked once: that opens the device, which can take long. */
+  async function findFormat({ card, device, formats }, rate) {
+    if (formats.has(rate)) return formats.get(rate)
+    const hardware = `hw:${card},${device}`
+    let format = formatFor(await lookWhenReady(hardware, rate), rate)
+    // A range of rates can have gaps.
+    if (format && /rate is not accurate/i.test(await look(hardware, rate, format))) format = ''
+    if (format) formats.set(rate, format)
+    return format
+  }
+
   return {
     /** Play what is written at `rate`. Stands in for a process, and says `begin` once the
      *  device is there. */
@@ -183,14 +213,12 @@ function createAlsa(dump, run = spawn, wait = PATIENCE) {
       }
       inTurn(async () => {
         if (over) return
-        const { card, device } = await take(asked)
-        const hardware = `hw:${card},${device}`
+        const mine = await take(asked)
         if (over) return
-        format = formatFor(await lookWhenReady(hardware, rate), rate)
+        format = await findFormat(mine, rate)
+        if (!format) throw Error('Not at this rate')
         if (over) return
-        // A range of rates can have gaps.
-        if (!format || /rate is not accurate/i.test(await look(hardware, rate, format))) throw Error('Not at this rate')
-        if (over) return
+        it.status = () => status(mine.card, mine.device)
         player = run(
           TIE,
           tied(
@@ -198,7 +226,7 @@ function createAlsa(dump, run = spawn, wait = PATIENCE) {
             PLAYER,
             '-q',
             '-D',
-            hardware,
+            `hw:${mine.card},${mine.device}`,
             '-t',
             'raw',
             '-f',
@@ -207,7 +235,7 @@ function createAlsa(dump, run = spawn, wait = PATIENCE) {
             String(rate),
             '-c',
             '2',
-            '--buffer-time=100000',
+            '--buffer-time=' + BUFFER,
             '-',
           ),
           { stdio: ['pipe', 'ignore', 'pipe'] },
@@ -260,4 +288,4 @@ function createAlsa(dump, run = spawn, wait = PATIENCE) {
   }
 }
 
-module.exports = { available, convert, createAlsa, formatFor, locate }
+module.exports = { available, convert, createAlsa, formatFor, locate, readStatus }

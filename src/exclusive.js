@@ -11,8 +11,9 @@ import { enabled, mountModule } from './core/modules.js'
 import { say } from './core/notice.js'
 import { BELOW, settingControl, settingRow } from './settings.js'
 
-/** From the element to the ear: what exclusive.cjs holds, and PipeWire. */
+/** From the element to the ear: what exclusive.cjs holds, with PipeWire and without. */
 const DELAY = 0.25
+const DELAY_DIRECT = 0.4
 /** The device is let go after this long a pause. */
 const PAUSE = 5000
 
@@ -97,7 +98,7 @@ let told = false
 let pausing
 
 /** How far the sound is behind the player, in seconds. */
-export const outputDelay = () => (sending ? DELAY : 0)
+export const outputDelay = () => (sending ? (direct ? DELAY_DIRECT : DELAY) : 0)
 
 /** Read the current song's sound, which has a track of its own. */
 function read() {
