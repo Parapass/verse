@@ -4,7 +4,7 @@ Verse's settings, dialogs, icons and menus should look as if Deezer made them. T
 
 ## Tokens
 
-Colors, corner radii and text styles are named once, at the top of `src/verse.css`, and used by name everywhere below. `test/design.test.mjs` fails on a value written out anywhere else in that file.
+Colors, corner radii and text styles are named once, at the top of `src/verse.css`, and used by name everywhere below.
 
 - **Colors** point at Deezer's own variables (`--tempo-colors-…`), so Verse follows the theme in use, light or dark, and the App color setting. The value after each is Deezer's dark theme, in case Deezer renames one.
 - **Radii:** 4, 8, 12, 16 and 24 px, or fully round.
@@ -28,8 +28,4 @@ Icons are in `src/core/icons.js`: a 16 px shape in a box of 24, with straight en
 
 ## The sidebar and the lyrics page
 
-Both are styled in `src/panel.css`, which loads after `verse.css`. They are always dark and share their fonts, so opening the lyrics page from the sidebar changes no text style. Change them together. The tests for tokens do not cover this file.
-
-## Checking a change
-
-`checks/design.cjs` saves pictures of the settings, Track details, the sidebar and the lyrics page, in dark and light, on the real deezer.com. Compare them with Deezer around them. It does not cover the upload window or the right-click menus.
+Both are styled in `src/panel.css`, which loads after `verse.css`. They are always dark and share their fonts, so opening the lyrics page from the sidebar changes no text style. Change them together.

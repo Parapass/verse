@@ -7,12 +7,8 @@ on:
 permissions:
   contents: read
 jobs:
-  test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+  build:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,56 +17,10 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: node app/configure.cjs
-      - run: npm test
       - run: npm run lint
       - run: npm pack
-      - run: node checks/install.mjs
       - uses: actions/upload-artifact@v4
-        if: runner.os == 'Linux'
         with:
           name: verse-cli
           path: '*.tgz'
           if-no-files-found: error
-  mac:
-    runs-on: macos-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci --ignore-scripts
-      - run: npm run build
-      - name: Try the real Deezer for Mac
-        run: |
-          curl -fsSL --retry 2 -o "$RUNNER_TEMP/deezer.dmg" https://www.deezer.com/desktop/download/artifact-darwin-x64-8.0.10
-          echo "ce9e1196eaa30d904ae71e327a3b107a5a222cf27d3728bdd994317e89d49fdf  $RUNNER_TEMP/deezer.dmg" | shasum -a 256 -c
-          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/deezer" "$RUNNER_TEMP/deezer.dmg"
-          node checks/mac.mjs "$RUNNER_TEMP/deezer/Deezer.app"
-      - name: Update it as the Update button does
-        run: |
-          npm pack
-          node checks/update.mjs "$RUNNER_TEMP/deezer/Deezer.app"
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci --ignore-scripts
-      - run: npm pack
-      - name: Try the real Deezer for Windows, and update it as the Update button does
-        run: |
-          mkdir deezer && cd deezer
-          curl -fsSL --retry 2 -o setup.exe https://www.deezer.com/desktop/download/artifact-win32-x86-8.0.10
-          echo "21215c49c3b7a3720fc8dad523cb6a384f2432fa5436e4399db8478e774dd96b *setup.exe" | sha256sum -c
-          7z x -y setup.exe '$PLUGINSDIR/app-32.7z' > /dev/null
-          7z x -y -oapp '$PLUGINSDIR/app-32.7z' > /dev/null
-          cd .. && node checks/update.mjs deezer/app

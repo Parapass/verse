@@ -9,7 +9,7 @@ const { createHash } = require('node:crypto')
 const asar = require('@electron/asar')
 const { candidates, compatible } = require('./app/paths.cjs')
 const { signedApp } = require('./installer/mac.cjs')
-// Everything app/boot.cjs needs. A test follows its requires, so none is missing.
+// Everything app/boot.cjs needs, and what that needs in turn.
 const assets = [
   'app/boot.cjs',
   'app/mods.cjs',

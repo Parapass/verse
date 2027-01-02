@@ -13,9 +13,6 @@ Verse for Deezer Desktop and Verse for Android both use the files here, so a fix
 | `menus.js`                                 | The order of the entries in menus                        |
 | `events.js`, `util.js`                     | Small helpers                                            |
 
-**Change these files here only.** Android has a copy in `web/shared/`, and its build fails if that copy was edited. After a change:
-
-1. Run `npm test` here.
-2. In the Android repository run `tools/sync_shared.py`, then its tests.
+**Change these files here only.** Android has a copy in `web/shared/`, and its build fails if that copy was edited. After a change, run `tools/sync_shared.py` in the Android repository.
 
 Nothing here may depend on one app: no Deezer page elements, no `dzPlayer`, no `VerseNative`, and nothing imported from outside this folder. Pass such things in as arguments.

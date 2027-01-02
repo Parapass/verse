@@ -17,7 +17,7 @@ export default [
     },
     rules,
   },
-  { files: ['*.mjs', 'test/**/*.mjs'], languageOptions: { globals: globals.node }, rules },
+  { files: ['*.mjs'], languageOptions: { globals: globals.node }, rules },
   {
     files: ['examples/mods/*.js'],
     languageOptions: { sourceType: 'script', globals: { ...globals.browser, verse: 'readonly' } },

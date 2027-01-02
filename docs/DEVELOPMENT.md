@@ -2,9 +2,9 @@
 
 ```sh
 npm ci --ignore-scripts
-npm test
 npm run lint
-node cli.cjs install    # after npm run build
+npm run build
+node cli.cjs install
 ```
 
 ## Where things are
@@ -13,7 +13,6 @@ node cli.cjs install    # after npm run build
 - `shared/`: code that Verse for Android uses too. Read [its README](../shared/README.md) before changing it.
 - `app/`: what runs in Deezer's main process, started by `app/boot.cjs`.
 - `cli.cjs`: the installer. `installer/` holds its part for Mac.
-- `checks/`: checks in a real Electron window, such as `electron --user-data-dir=$(mktemp -d) checks/mods.cjs`.
 
 `npm run build` bundles `src/` and `shared/` into `dist/`. See [DESIGN.md](DESIGN.md) for how things should look.
 
@@ -21,13 +20,13 @@ node cli.cjs install    # after npm run build
 
 On Linux with the system package, Verse makes a Deezer shortcut for your user and leaves the app itself alone. Elsewhere it keeps a backup of `app.asar` in `.verse-backups` and adds a startup hook to the original. On macOS it then signs the app again (`installer/mac.cjs`), after checking that Deezer's own signature is intact. It refuses Windows apps whose maker turned on Electron's check of their archive, which Deezer's hasn't.
 
-`install.sh` and `install.ps1` download the release, and Node.js if needed, into a `verse-installer` folder in the user's data folder, and run `cli.cjs` from there. `npm pack && node checks/install.mjs` tests them. On a Mac, `node checks/mac.mjs /path/to/Deezer.app` tries a copy of the real app. The release also works with `npm install --global`, which adds a `verse` command.
+`install.sh` and `install.ps1` download the release, and Node.js if needed, into a `verse-installer` folder in the user's data folder, and run `cli.cjs` from there. The release also works with `npm install --global`, which adds a `verse` command.
 
 ## How it updates
 
 `app/update.cjs` asks GitHub for the latest release. The Update button downloads its package, checks it against the SHA-256 GitHub has for it, starts the `installer/apply.cjs` in it and closes Deezer. That installs the new version and opens Deezer again, with Deezer's own Electron as Node.js. If it fails, Deezer opens with the version there was, which tells why.
 
-Installed versions call `installer/apply.cjs` of releases to come, so keep what it takes. `npm pack && node checks/update.mjs /path/to/Deezer.app` (or the folder of `Deezer.exe`) tries it on a copy of the real app.
+Installed versions call `installer/apply.cjs` of releases to come, so keep what it takes.
 
 ## Provider names
 

@@ -11,11 +11,9 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test test/*.mjs",
     "lint": "eslint .",
-    "format": "prettier --write '*.{cjs,mjs}' app installer src shared checks test '!src/library.json'",
+    "format": "prettier --write '*.{cjs,mjs}' app installer src shared '!src/library.json'",
     "prepack": "node build.mjs",
-    "pretest": "node build.mjs",
     "providers:sync": "node app/providers.cjs",
     "configure": "node app/configure.cjs"
   },

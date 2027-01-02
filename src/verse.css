@@ -1,8 +1,7 @@
 /* Verse styles. Loaded into Verse's shadow root by verse.js.
 
    Verse uses Deezer's own design language, Tempo: docs/DESIGN.md. Colors,
-   radii and text styles are only named here, and used below by name
-   (test/design.test.mjs checks that). */
+   radii and text styles are only named here, and used below by name. */
 
 /* -------------------------------------------------------------- tokens */
 
