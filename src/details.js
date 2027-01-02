@@ -35,18 +35,20 @@ const receiveAlbum = (id, data) => {
   if (detailsDialog.open && id === detailsAlbum) renderCatalog(data)
 }
 
-function detailRow(parent, label, value) {
+/** A value to click, which copies it, or `link` where given: { name, url }. */
+function detailRow(parent, label, value, link) {
+  const name = link?.name || label
   const row = h('div', {}, h('span', { textContent: label }))
   if (value) {
     const copy = addButton(row, String(value), async () => {
       try {
-        await navigator.clipboard.writeText(String(value))
-        detailsStatus.textContent = label + ' copied'
+        await navigator.clipboard.writeText(link?.url || String(value))
+        detailsStatus.textContent = name + ' copied'
       } catch {
         detailsStatus.textContent = 'Select the value to copy manually.'
       }
     })
-    copy.title = 'Copy ' + label
+    copy.title = 'Copy ' + name
   } else {
     row.append(h('span', { textContent: 'Unavailable' }))
   }
@@ -112,6 +114,12 @@ function renderArtist(song, album) {
   detailsDialog.querySelector('p').textContent = line
 }
 
+/** The link to a track or album. The user's own uploads have no page. */
+const pageOf = (kind, id) =>
+  /^[1-9]\d*$/.test(id)
+    ? { name: kind === 'track' ? 'Track link' : 'Album link', url: `https://www.deezer.com/${kind}/${id}` }
+    : undefined
+
 function renderCatalog(album) {
   const box = detailsDialog.querySelector('.catalog')
   box.replaceChildren()
@@ -124,8 +132,8 @@ function renderCatalog(album) {
   detailRow(box, 'UPC', song.UPC || album?.upc)
   const stamp = (stampId === id && stampData && formatStreamTime(stampData)) || formatStreamTime(song)
   if (stamp) detailRow(box, 'Stream sub', stamp)
-  detailRow(box, 'Track ID', id)
-  detailRow(box, 'Album ID', detailsAlbum)
+  detailRow(box, 'Track ID', id, pageOf('track', id))
+  detailRow(box, 'Album ID', detailsAlbum, pageOf('album', detailsAlbum))
   detailsStatus.textContent =
     album === undefined && detailsAlbum
       ? 'Loading album credits…'
